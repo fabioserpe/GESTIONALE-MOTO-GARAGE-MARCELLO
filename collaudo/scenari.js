@@ -3131,6 +3131,69 @@
     switchView('board'); await attendi(40);
   });
 
+  await passo('Lavori passati', async () => {
+    // v233 (Fabio): lavori fatti prima del gestionale, con la data esatta, per lo Storico e il Passaporto; senza prezzi, tagliandi non toccati
+    const el = id => document.getElementById(id);
+    const dbPrima = JSON.parse(JSON.stringify(fb.leggi('db'))), tagPrima = JSON.stringify(fb.leggi('tagliandi') || null), magPrima = JSON.stringify(fb.leggi('magazzino') || null), agPrima = JSON.stringify(fb.leggi('agenda') || null);
+    const piu = n => { const x = new Date(oggi + 'T12:00:00'); x.setDate(x.getDate() + n); return formatDateISO(x); };
+    const cid = 'c-lp1';
+    fb.scritturaRemota({ db: Object.values(dbPrima).concat([{ id: 89001, stato: 'archived', data: piu(-20), data_chiusura: piu(-20), cognome: "D'ANGELO", nome: 'PIETRO', tel: '3331231234', marca: 'HONDA', modello: 'SH 300', targa: 'LP 123AA', km: '30000', anno: '2019', conto: [{ desc: 'TAGLIANDO', price: 150, qty: 1, iva: 22 }], acconti: [{ val: 150, date: piu(-20) }], totale_lordo: 150, clientId: cid }]) });
+    await attendi(40);
+    attivaPassaporto(safeEncode('LP123AA')); await attendi(30); closeModal('modal-passaporto');
+    viewHistoryCognome(safeEncode(cid)); await attendi(30);
+    const bt = document.querySelector('#modal-storico .lp-btn');
+    ok(bt && bt.textContent.includes('Lavoro passato'), 'Storico: pulsante "🕰️ + Lavoro passato" accanto al passaporto della moto');
+    bt.click(); await attendi(40);
+    ok(!el('modal-lavoro-passato').classList.contains('hidden') && el('lp-moto').textContent.includes("D'ANGELO") && el('lp-moto').textContent.includes('SH 300') && el('lp-moto').textContent.includes('LP 123AA') && el('lp_data').max === oggi, 'Finestra: cliente e moto già scritti, la data non può essere nel futuro');
+    let n = nScr();
+    salvaLavoroPassato();
+    ok(nScr() === n, 'Senza data non salva');
+    campo('lp_data', piu(5)); salvaLavoroPassato();
+    ok(nScr() === n, 'Con una data futura non salva');
+    campo('lp_data', '2024-03-10'); salvaLavoroPassato();
+    ok(nScr() === n, 'Senza lavori scritti non salva');
+    document.querySelector('#lp-righe .lp-desc').value = 'tagliando completo';
+    aggiungiRigaLavoroPassato();
+    const r2 = document.querySelectorAll('#lp-righe .lp-riga')[1];
+    r2.querySelector('.lp-desc').value = 'candela ngk <b>cr8e</b>'; r2.querySelector('.lp-qta').value = '2';
+    campo('lp_km', '18.500');
+    n = nScr();
+    salvaLavoroPassato(); await attendi(1800);
+    const lp = Object.values(fb.leggi('db')).find(x => x.lavoro_passato && x.targa === 'LP 123AA');
+    ok(lp && lp.stato === 'archived' && lp.data === '2024-03-10' && lp.data_chiusura === '2024-03-10' && lp.km === '18500' && lp.totale_lordo === 0 && lp.clientId === cid && lp.cognome === "D'ANGELO" && lp.marca === 'HONDA' && lp.anno === '2019' && lp.conto.length === 2 && lp.conto[0].desc === 'TAGLIANDO COMPLETO' && lp.conto[1].qty === 2 && lp.conto.every(c => c.price === 0) && el('modal-lavoro-passato').classList.contains('hidden'), 'Salvato: lavoro già chiuso con la data esatta, km, righe senza prezzi, dati del cliente e della moto');
+    ok(fb.scritture.slice(n).filter(w => w.chiavi.some(k => /^db\//.test(k))).length === 1 && JSON.stringify(fb.leggi('tagliandi') || null) === tagPrima && JSON.stringify(fb.leggi('magazzino') || null) === magPrima && JSON.stringify(fb.leggi('agenda') || null) === agPrima, 'Niente magazzino, agenda né scadenze dei tagliandi');
+    const pk = passaportiIdx.LP123AA.codice, pp = fb.leggi('passaporti/' + pk) || {};
+    ok((pp.interventi || []).some(i => i.data === '2024-03-10' && i.km === 18500 && i.titolo === 'TAGLIANDO COMPLETO') && pp.dal === '2024-03', 'Passaporto: il lavoro passato compare con la data esatta e i km, e la moto risulta seguita dal 2024-03');
+    const voceLp = () => [...document.querySelectorAll('#st-corpo > div')].find(d => d.textContent.includes('LAVORO PASSATO'));
+    ok(voceLp() && voceLp().textContent.includes('10/03/2024') && !voceLp().textContent.includes('€') && !voceLp().textContent.includes('Stampa') && !voceLp().textContent.includes('Riapri') && voceLp().innerHTML.includes('&lt;B&gt;CR8E&lt;/B&gt;'), 'Storico: "🕰️ LAVORO PASSATO" con la data, senza prezzi, senza Stampa e Riapri, testo protetto');
+    { const date = [...document.querySelectorAll('#st-corpo > div')].map(d => (d.textContent.match(/Data: (\d{2}\/\d{2}\/\d{4})/) || [])[1]).filter(Boolean);
+      ok(date.length === 2 && date[1] === '10/03/2024', 'Storico: in ordine di data, il lavoro passato sotto quello più recente (' + date.join(', ') + ')'); }
+    switchView('stats'); await attendi(30);
+    el('stats-mese-sel').value = '3'; el('stats-anno-sel').value = '2024'; refreshStats();
+    ok(/^0 /.test(el('stat-mese-count').textContent), 'Statistiche: il lavoro passato non conta (marzo 2024: ' + el('stat-mese-count').textContent + ')');
+    viewHistoryCognome(safeEncode(cid)); await attendi(20);
+    [...voceLp().querySelectorAll('button')].find(b => b.textContent.includes('Modifica')).click(); await attendi(30);
+    ok(el('lp_id').value === String(lp.id) && el('lp_data').value === '2024-03-10' && el('lp_km').value === '18500' && document.querySelectorAll('#lp-righe .lp-riga').length === 2 && el('lp-titolo').textContent.includes('Modifica'), 'Modifica: la finestra si riapre con data, km e lavori');
+    campo('lp_km', '19.000'); salvaLavoroPassato(); await attendi(40);
+    const lps = Object.values(fb.leggi('db')).filter(x => x.lavoro_passato && x.targa === 'LP 123AA');
+    ok(lps.length === 1 && lps[0].km === '19000' && String(lps[0].id) === String(lp.id), 'Modifica: aggiorna lo stesso lavoro, non ne crea un altro');
+    // km che non tornano e doppioni nello stesso giorno: chiede prima di salvare
+    const prova = async (data, km, atteso, nome) => {
+      document.querySelector('#modal-storico .lp-btn').click(); await attendi(20);
+      campo('lp_data', data); campo('lp_km', km); document.querySelector('#lp-righe .lp-desc').value = 'CAMBIO GOMME';
+      let msg = ''; const cf = window.confirm; window.confirm = m => { msg = m; return false; };
+      const n0 = nScr(); try { salvaLavoroPassato(); } finally { window.confirm = cf; }
+      ok(msg.includes(atteso) && nScr() === n0, nome);
+      closeModal('modal-lavoro-passato');
+    };
+    await prova('2025-01-01', '40.000', 'aveva solo 30000 km', 'Km più alti di un lavoro successivo: chiede conferma, rispondendo no non salva');
+    await prova('2024-03-10', '', "C'è già un lavoro di questa moto il 10/03/2024", 'Stessa moto, stesso giorno: chiede conferma prima di aggiungerlo');
+    closeModal('modal-storico');
+    fb.scritturaRemota({ db: dbPrima, 'passaporti_idx/LP123AA': null, ['passaporti/' + pk]: null }, false);
+    await attendi(60);
+    switchView('board'); await attendi(40);
+  });
+
   await passo('Senza internet', async () => {
     switchView('board');
     const striscia = document.getElementById('rete-striscia');
