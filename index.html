@@ -2494,6 +2494,28 @@
         </div>
     </div>
 
+    <!-- Lavoro passato (v233): lavori fatti prima del gestionale, per lo Storico e il Passaporto -->
+    <div id="modal-lavoro-passato" class="modal hidden no-print" style="z-index:10001;">
+        <div class="modal-content" style="max-width:640px;">
+            <h2 id="lp-titolo" style="color:#38bdf8; margin:0 0 4px;">🕰️ Lavoro passato</h2>
+            <div id="lp-moto" style="color:var(--muted); margin-bottom:12px;"></div>
+            <input type="hidden" id="lp_id"><input type="hidden" id="lp_cliente"><input type="hidden" id="lp_targa">
+            <div class="lp-griglia" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div><label for="lp_data">Data del lavoro *</label><input type="date" id="lp_data" style="margin:0;"></div>
+                <div><label for="lp_km">Km</label><input id="lp_km" inputmode="numeric" placeholder="Es. 18.500" style="margin:0;"></div>
+            </div>
+            <label style="display:block; margin-top:12px;">Lavori fatti *</label>
+            <div id="lp-frequenti" style="display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 8px;"></div>
+            <div style="display:grid; grid-template-columns:1fr 70px 34px; gap:6px; color:var(--muted); font-size:0.72rem; font-weight:800; margin-bottom:4px;"><span>LAVORO / RICAMBIO</span><span>Q.TÀ</span><span></span></div>
+            <div id="lp-righe"></div>
+            <button type="button" class="btn btn-dark w-auto" style="margin:0 0 12px; padding:6px 12px;" onclick="aggiungiRigaLavoroPassato()">+ Riga</button>
+            <label for="lp_note">Note <span style="color:var(--muted); font-weight:400;">(restano nello Storico, non vanno nel Passaporto)</span></label>
+            <textarea id="lp_note" rows="2" style="margin:0;" placeholder="Es. dal vecchio registro"></textarea>
+            <div style="color:var(--muted); font-size:0.8rem; margin-top:8px;">Senza prezzi: non entra nelle Statistiche, non risulta da incassare e non cambia magazzino né scadenze dei tagliandi. Nel Passaporto vanno data, km e lavori.</div>
+            <div class="flex-row mt-15"><button type="button" class="btn btn-dark" style="flex:1;" onclick="closeModal('modal-lavoro-passato')">Annulla</button><button type="button" class="btn btn-success" style="flex:1.5;" onclick="salvaLavoroPassato()">💾 Salva lavoro</button></div>
+        </div>
+    </div>
+
     <!-- ═══ MODAL CAMBIO STATO LAVORI (da Anagrafica) ═══ -->
     <div id="modal-stato-lavori" class="modal hidden no-print">
         <div class="modal-content" style="max-width:620px;">
@@ -9759,10 +9781,12 @@ A presto!`;
         function viewHistoryCognome(encodedChiave) {
             const clientId = safeDecode(encodedChiave); const hList = getJobsByClientId(clientId).filter(j => j.stato !== 'preventivo' && j.stato !== 'cliente'); const _fj = getJobsByClientId(clientId).find(j => j.cognome) || {}; const _label = `${(_fj.cognome||'').toUpperCase()} ${_fj.nome||''}`.trim() || clientId; $('st-titolo').innerText = `Storia Interventi & Conti: ${_label}`;
             const stCorpo = $('st-corpo'); if(!stCorpo) return;
-            stCorpo.innerHTML = hList.reverse().map(h => {
+            // v233: in ordine di data, dal più recente (con i lavori passati l'ordine di inserimento non basta più)
+            stCorpo.innerHTML = hList.reverse().sort((a, b) => String(b.data || '').localeCompare(String(a.data || ''))).map(h => {
                 const acc = (h.acconti||[]).reduce((a,b)=>a+(parseFloat(b.val)||0),0); const lordo = parseFloat(h.totale_lordo)||0; const netto = lordo - acc;
                 let bCol, bgCol, sTxt;
-                if(['todo','doing'].includes(h.stato)) { bCol='var(--warning)'; bgCol='rgba(245,158,11,0.1)'; sTxt=`<b style="color:var(--warning)">IN LAVORAZIONE</b>`; }
+                if (h.lavoro_passato) { bCol='#38bdf8'; bgCol='rgba(56,189,248,0.07)'; sTxt=`<b class="lp-stato" style="color:#38bdf8">🕰️ LAVORO PASSATO</b> <span style="color:var(--muted); font-size:0.8rem;">inserito a mano${h.inserito_il ? ' il ' + formattaData(h.inserito_il) : ''}, senza prezzi</span>`; }
+                else if(['todo','doing'].includes(h.stato)) { bCol='var(--warning)'; bgCol='rgba(245,158,11,0.1)'; sTxt=`<b style="color:var(--warning)">IN LAVORAZIONE</b>`; }
                 else if(h.stato === 'special') { bCol='var(--purple)'; bgCol='rgba(139,92,246,0.1)'; sTxt=`<b style="color:var(--purple)">LAVORO LUNGO</b>`; }
                 else { const isD = netto>0.01; bCol=isD?'var(--accent)':'var(--success)'; bgCol=isD?'rgba(239,68,68,0.1)':'rgba(0,0,0,0.2)'; sTxt=isD?`<b style="color:var(--accent); font-size:1.1rem;">DA INCASSARE: €${netto.toFixed(2)}</b>`:`<b style="color:var(--success); font-size:1.1rem;">SALDATO ✅</b>`; }
                 
@@ -9773,7 +9797,7 @@ A presto!`;
                             ${h.conto.map(c => `
                                 <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
                                     <td style="padding:6px 0;">${htmlEsc(c.desc)}${(parseFloat(c.qty)||1) > 1 ? ` <span style="opacity:.65; font-weight:400;">×${parseFloat(c.qty)}</span>` : ''}</td>
-                                    <td style="padding:6px 0; text-align:right; font-weight:bold;">€ ${_totaleRiga(h, c).toFixed(2)}</td>
+                                    <td style="padding:6px 0; text-align:right; font-weight:bold;">${h.lavoro_passato ? '' : '€ ' + _totaleRiga(h, c).toFixed(2)}</td>
                                 </tr>
                             `).join('')}
                         </table>
@@ -9784,7 +9808,8 @@ A presto!`;
                 if (h.lavori_richiesti && h.lavori_richiesti.trim() !== '') { 
                     previewHtml += `<div style="color: var(--muted); margin-bottom: ${h.conto && h.conto.length > 0 ? '15px' : '0'}; border-left:3px solid var(--info); padding-left:10px;"><i>Note Lavori:</i> ${htmlEsc(h.lavori_richiesti)}</div>`; 
                 }
-                if (h.conto && h.conto.length > 0) { 
+                if (h.lavoro_passato) previewHtml += contoHtml + `<div style="text-align:right; border-top:1px solid #334155; padding-top:10px;">${sTxt}</div>`;
+                else if (h.conto && h.conto.length > 0) { 
                     previewHtml += contoHtml; 
                     previewHtml += `
                         <div style="text-align:right; border-top:1px solid #334155; padding-top:10px;">
@@ -9805,11 +9830,11 @@ A presto!`;
                 
                 // Bottoni sistemati per non far "rompere" il codice
                 const isWorking = ['todo','doing','special'].includes(h.stato);
-                const riapriBtn = !isWorking ? `<button class="btn btn-purple w-auto" style="padding:8px; cursor:pointer;" onclick="ripristinaCommessa(${h.id})">🔧 Riapri</button>` : '';
-                const actionEdit = isWorking ? `closeModal('modal-storico'); editJob(${h.id});` : `openEditStorico(${h.id}, '${safeTarga}')`;
+                const riapriBtn = !isWorking && !h.lavoro_passato ? `<button class="btn btn-purple w-auto" style="padding:8px; cursor:pointer;" onclick="ripristinaCommessa(${h.id})">🔧 Riapri</button>` : '';
+                const actionEdit = h.lavoro_passato ? `apriLavoroPassato('${safeKey}', '${safeTarga}', ${h.id})` : isWorking ? `closeModal('modal-storico'); editJob(${h.id});` : `openEditStorico(${h.id}, '${safeTarga}')`;
                 const actionPrint = isWorking ? `printJobSheet(${h.id})` : `printInvoice(${h.id})`;
 
-                return `<div style="padding:15px; background:${bgCol}; border-radius:10px; margin-bottom:15px; border-left:4px solid ${bCol}"><div class="flex-between" style="align-items:flex-start;"><div><b style="color:${bCol}; font-size:1.1rem;">Data: ${formattaData(h.data)}</b><br><span style="color:var(--info); font-size:0.9rem; font-weight:bold;">🏍️ ${htmlEsc(h.marca||'')} ${htmlEsc(h.modello||'')} <span class="targa-badge" style="font-size:0.75rem; padding:1px 4px; margin-left:4px;">${htmlEsc(h.targa)}</span> <span class="km-storico">${_kmStoricoHtml(h)}</span></span></div><div class="flex-row" style="flex-wrap:wrap; justify-content:flex-end;">${riapriBtn}<button class="btn btn-warning w-auto" style="padding:8px; cursor:pointer;" onclick="${actionEdit}">✏️ Modifica</button><button class="btn w-auto" style="padding:8px; background:white; color:black; cursor:pointer;" onclick="${actionPrint}">🖨️ Stampa</button><button class="btn w-auto" style="padding:8px; background:transparent; color:var(--accent); border:1px solid var(--accent); cursor:pointer;" onclick="deleteSingleHistoryCognome(${h.id}, '${safeKey}')">🗑️ Elimina</button></div></div>${previewHtml}</div>`;
+                return `<div style="padding:15px; background:${bgCol}; border-radius:10px; margin-bottom:15px; border-left:4px solid ${bCol}"><div class="flex-between" style="align-items:flex-start;"><div><b style="color:${bCol}; font-size:1.1rem;">Data: ${formattaData(h.data)}</b><br><span style="color:var(--info); font-size:0.9rem; font-weight:bold;">🏍️ ${htmlEsc(h.marca||'')} ${htmlEsc(h.modello||'')} <span class="targa-badge" style="font-size:0.75rem; padding:1px 4px; margin-left:4px;">${htmlEsc(h.targa)}</span> <span class="km-storico">${_kmStoricoHtml(h)}</span></span></div><div class="flex-row" style="flex-wrap:wrap; justify-content:flex-end;">${riapriBtn}<button class="btn btn-warning w-auto" style="padding:8px; cursor:pointer;" onclick="${actionEdit}">✏️ Modifica</button>${h.lavoro_passato ? '' : `<button class="btn w-auto" style="padding:8px; background:white; color:black; cursor:pointer;" onclick="${actionPrint}">🖨️ Stampa</button>`}<button class="btn w-auto" style="padding:8px; background:transparent; color:var(--accent); border:1px solid var(--accent); cursor:pointer;" onclick="deleteSingleHistoryCognome(${h.id}, '${safeKey}')">🗑️ Elimina</button></div></div>${previewHtml}</div>`;
             }).join('') || "Nessun intervento."; 
             const _tutti = getJobsByClientId(clientId);
             const _ord = _ordiniDelCliente(clientId, _fj.cognome, _fj.nome, _tutti.map(j => j.targa), _tutti.map(j => j.id)).filter(o => o.stato !== 'consegnato');
@@ -9826,8 +9851,87 @@ A presto!`;
             _tutti.forEach(j => { const k = chiaveTarga(j.targa); if (k) _tg[k] = `${j.marca || ''} ${j.modello || ''}`.trim(); });
             const _pp = Object.entries(_tg).map(([k, m]) => { const p = passaportiIdx[k], on = !!(p && p.attivo);
                 return `<button type="button" class="pp-chip" onclick="apriPassaporto('${safeEncode(k)}')" style="width:auto; margin:0; background:${on ? 'rgba(52,211,153,0.12)' : 'transparent'}; border:1px solid ${on ? '#34d399' : '#475569'}; color:var(--text); border-radius:20px; padding:6px 12px; font-size:0.85rem; cursor:pointer;">🛡️ ${htmlEsc(k)}${m ? ' · ' + htmlEsc(m) : ''} — <b style="color:${on ? '#34d399' : 'var(--muted)'};">${on ? 'passaporto attivo' : 'attiva passaporto'}</b></button>`; }).join('');
-            if (_pp) stCorpo.insertAdjacentHTML('afterbegin', `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">${_pp}</div>`);
+            const _lp = Object.keys(_tg).map(k => `<button type="button" class="lp-btn" onclick="apriLavoroPassato('${safeEncode(clientId)}', '${safeEncode(k)}')" style="width:auto; margin:0; background:transparent; border:1px dashed #38bdf8; color:#7dd3fc; border-radius:20px; padding:6px 12px; font-size:0.85rem; cursor:pointer;" title="Lavori fatti prima del gestionale, con la data esatta">🕰️ + Lavoro passato${Object.keys(_tg).length > 1 ? ' · ' + htmlEsc(k) : ''}</button>`).join('');
+            if (_pp || _lp) stCorpo.insertAdjacentHTML('afterbegin', `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">${_pp}${_lp}</div>`);
             $('modal-storico').classList.remove('hidden');
+        }
+
+        // ── Lavori passati (v233, Fabio: "inserire dei lavori precedenti di un cliente fatti prima della creazione del gestionale,
+        // per aggiornare con le date esatte il passaporto moto"). Scelte di Fabio: solo lavori e km (niente prezzi), le scadenze dei
+        // tagliandi non si toccano. La scheda nasce già chiusa (stato archived, data = data_chiusura = data del lavoro, lavoro_passato):
+        // niente magazzino, conto, agenda né Statistiche; il Passaporto si aggiorna da solo (_dSincPassaporti dal listener /db).
+        function _rigaLavoroPassato(desc, qta) {
+            const d = document.createElement('div');
+            d.className = 'lp-riga';
+            d.style.cssText = 'display:grid; grid-template-columns:1fr 70px 34px; gap:6px; margin-bottom:6px; align-items:center;';
+            d.innerHTML = `<input class="lp-desc" value="${htmlEsc(desc || '')}" placeholder="Es. tagliando, cambio gomme…" aria-label="Lavoro fatto" style="margin:0;">
+                <input class="lp-qta" type="number" min="1" step="1" value="${htmlEsc(parseInt(qta, 10) || 1)}" aria-label="Quantità" title="Quantità" style="margin:0;">
+                <button type="button" title="Togli la riga" onclick="this.parentElement.remove()" style="color:#ef4444; background:transparent; border:1px solid #ef4444; border-radius:6px; cursor:pointer; font-weight:bold; height:34px;">✕</button>`;
+            return d;
+        }
+        function aggiungiRigaLavoroPassato(desc) {
+            const box = $('lp-righe');
+            if (!box) return;
+            const vuota = desc ? [...box.querySelectorAll('.lp-desc')].find(i => !i.value.trim()) : null;   // un lavoro frequente riempie la prima riga vuota
+            if (vuota) { vuota.value = desc; return; }
+            const d = _rigaLavoroPassato(desc);
+            box.appendChild(d);
+            if (!desc) d.querySelector('.lp-desc').focus();
+        }
+        function _motoDelCliente(clientId, targa) {
+            const k = chiaveTarga(targa);
+            return getJobsByClientId(clientId).filter(j => chiaveTarga(j.targa) === k).sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')))[0] || null;
+        }
+        function apriLavoroPassato(encCliente, encTarga, idModifica) {
+            const clientId = safeDecode(encCliente), targa = safeDecode(encTarga);
+            const es = idModifica != null ? db.find(x => String(x.id) === String(idModifica)) : null;
+            const rif = es || _motoDelCliente(clientId, targa);
+            if (!rif) return mostraErrore('Moto non trovata nello storico del cliente.');
+            $('lp_id').value = es ? String(es.id) : '';
+            $('lp_cliente').value = clientId;
+            $('lp_targa').value = rif.targa || targa;
+            $('lp-titolo').textContent = es ? '🕰️ Modifica lavoro passato' : '🕰️ Lavoro passato';
+            $('lp-moto').innerHTML = `<b style="color:white;">${htmlEsc(`${(rif.cognome || '').toUpperCase()} ${rif.nome || ''}`.trim())}</b> · ${htmlEsc(`${rif.marca || ''} ${rif.modello || ''}`.trim() || 'Moto')} <span class="targa-badge">${htmlEsc(rif.targa || targa)}</span>`;
+            $('lp_data').value = es ? (es.data || '') : '';
+            $('lp_data').max = getOggiLocale();
+            $('lp_km').value = es && _kmNum(es.km) ? String(_kmNum(es.km)) : '';
+            $('lp_note').value = es ? (es.lavori_richiesti || '') : '';
+            const box = $('lp-righe');
+            box.innerHTML = '';
+            const righe = es ? _listaJob(es.conto).filter(c => String(c.desc || '').trim()) : [];
+            (righe.length ? righe : [{}]).forEach(c => box.appendChild(_rigaLavoroPassato(c.desc, c.qty)));
+            $('lp-frequenti').innerHTML = _lavoriFrequenti().slice(0, 8).map(t => `<button type="button" class="btn btn-dark w-auto" style="margin:0; padding:4px 10px; font-size:0.8rem;" onclick="aggiungiRigaLavoroPassato(safeDecode('${safeEncode(t)}'))">+ ${htmlEsc(t)}</button>`).join('');
+            $('modal-lavoro-passato').classList.remove('hidden');
+            setTimeout(() => { try { $('lp_data').focus(); } catch (e) {} }, 30);
+        }
+        function salvaLavoroPassato() {
+            const id = $('lp_id').value, clientId = $('lp_cliente').value, targa = $('lp_targa').value, key = chiaveTarga(targa);
+            const data = $('lp_data').value, oggi = getOggiLocale();
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return mostraErrore('Scrivi la data del lavoro.');
+            if (data > oggi) return mostraErrore('La data è nel futuro: per un lavoro da fare usa Nuova o l\'Agenda.');
+            const righe = [...document.querySelectorAll('#lp-righe .lp-riga')].map(r => ({ desc: r.querySelector('.lp-desc').value.trim().toUpperCase(), qty: Math.max(1, parseInt(r.querySelector('.lp-qta').value, 10) || 1) })).filter(r => r.desc);
+            if (!righe.length) return mostraErrore('Scrivi almeno un lavoro fatto.');
+            const kmTxt = $('lp_km').value.trim(), km = _kmNum(kmTxt);
+            if (kmTxt && (!km || /[^\d.\s]/.test(kmTxt))) return mostraErrore('Km: scrivi solo il numero, es. 18.500');
+            const es = id ? db.find(x => String(x.id) === String(id)) : null;
+            const rif = es || _motoDelCliente(clientId, targa);
+            if (!rif) return mostraErrore('Moto non trovata nello storico del cliente.');
+            if (km) { const avviso = _kmFuoriOrdine({ id: id || '__nuovo', targa, data }, km); if (avviso && !confirm(`${avviso}\n\nSalvare lo stesso ${km} km?`)) return; }
+            if (!es && db.some(j => chiaveTarga(j.targa) === key && ['done', 'archived'].includes(j.stato) && String(j.data_chiusura || j.data || '') === data)
+                && !confirm(`C'è già un lavoro di questa moto il ${formattaData(data)}.\nAggiungere lo stesso questo lavoro passato?`)) return;
+            if (!_puoSalvare('db')) return;
+            if (typeof saveSnapshot === 'function') saveSnapshot();
+            const j = es || { id: genId(), clientId: rif.clientId || clientId, cognome: rif.cognome || '', nome: rif.nome || '', tel: rif.tel || '', marca: rif.marca || '', modello: rif.modello || '', targa: rif.targa || targa, lavoro_passato: true, inserito_il: oggi, acconti: [] };
+            if (!es && _annoDiTarga(key)) j.anno = _annoDiTarga(key);
+            Object.assign(j, { stato: 'archived', data, data_chiusura: data, lavori_richiesti: $('lp_note').value.trim(), conto: righe.map(r => ({ desc: r.desc, price: 0, qty: r.qty, iva: 22 })), totale_lordo: 0 });
+            if (km) j.km = String(km); else delete j.km;
+            if (!es) db.push(j);
+            saveDB();
+            closeModal('modal-lavoro-passato');
+            const p = passaportiIdx[key];
+            mostraToast(`🕰️ Lavoro del ${formattaData(data)} ${es ? 'aggiornato' : 'aggiunto allo Storico'}${p && p.attivo ? ' e al Passaporto' : ''}`);
+            if (!$('modal-storico').classList.contains('hidden')) viewHistoryCognome(safeEncode(clientId));
+            if (currentView === 'archivio') setTimeout(refreshArchive, 300);
         }
 
         function ripristinaCommessa(id) {
@@ -9930,7 +10034,7 @@ A presto!`;
             const mC = parseInt(mesSel ? mesSel.value : ora.getMonth() + 1);
             const aS = parseInt(annoSel ? annoSel.value : aC);
 
-            const done = db.filter(j => ['done','archived'].includes(j.stato));
+            const done = db.filter(j => ['done','archived'].includes(j.stato) && !j.lavoro_passato);   // v233: i lavori passati inseriti a mano non contano
 
             // Filtra per mese/anno selezionati usando data_chiusura se disponibile, altrimenti data
             const meseJobs = done.filter(j => {
