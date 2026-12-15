@@ -2494,6 +2494,22 @@
         </div>
     </div>
 
+    <!-- Acconto rapido (v234): da Bacheca, Agenda, Preventivi e Ordini ricambi, senza passare dal ponte -->
+    <div id="modal-acconto" class="modal hidden no-print" style="z-index:10002;">
+        <div class="modal-content" style="max-width:520px;">
+            <h2 style="color:#22d3ee; margin:0 0 4px;">💶 Acconto</h2>
+            <div id="acc-chi" style="color:var(--muted); margin-bottom:12px; line-height:1.45;"></div>
+            <div id="acc-riepilogo" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:12px;"></div>
+            <div id="acc-elenco" style="margin-bottom:12px;"></div>
+            <div class="acc-nuovo" style="display:grid; grid-template-columns:1fr 150px; gap:8px; align-items:end;">
+                <div><label for="acc_importo">Importo €</label><input id="acc_importo" type="text" inputmode="decimal" placeholder="Es. 50 oppure 1.200,50" style="margin:0;" onkeydown="if(event.key==='Enter'){event.preventDefault(); aggiungiAccontoRapido();}"></div>
+                <div><label for="acc_data">Data</label><input id="acc_data" type="date" style="margin:0;"></div>
+            </div>
+            <div id="acc-dove" style="color:var(--muted); font-size:0.8rem; margin-top:8px;"></div>
+            <div class="flex-row mt-15"><button type="button" class="btn btn-dark" style="flex:1;" onclick="closeModal('modal-acconto')">Chiudi</button><button type="button" class="btn btn-success" style="flex:1.5;" onclick="aggiungiAccontoRapido()">💾 Aggiungi acconto</button></div>
+        </div>
+    </div>
+
     <!-- Lavoro passato (v233): lavori fatti prima del gestionale, per lo Storico e il Passaporto -->
     <div id="modal-lavoro-passato" class="modal hidden no-print" style="z-index:10001;">
         <div class="modal-content" style="max-width:640px;">
@@ -4870,9 +4886,12 @@
                 ordiniDB.push(salvato);
             }
             const esitoConto = salvato ? _sincronizzaContoOrdine(salvato, vecchio) : '';
+            const accPassati = salvato ? _passaAccontiOrdine(salvato) : 0;   // v234
             if (editId) cancelEditOrdine(); else _prontoPerProssimoRicambio();
             saveOrdini();
-            if (esitoConto) { saveDB(); _avvisoContoOrdine(salvato, vecchio, esitoConto); }
+            if (esitoConto || accPassati) saveDB();
+            if (esitoConto) _avvisoContoOrdine(salvato, vecchio, esitoConto);
+            if (accPassati) mostraToast(`💶 L'acconto di ${_eurIt(accPassati)} è passato nel conto della moto`);
             aggiornaInfoJobOrdine();
             // Aggiorna datalist fornitori
             updateOrdiniDatalist();
@@ -5049,11 +5068,108 @@
         // Riga del conto nata da un ordine: ha ordine_id; i prezzi delle commesse sono unitari (price × qty)
         // Ricambi ordinati per un cliente/moto senza lavoro aperto: quando nasce la scheda si collegano da soli (Fabio, 04/11).
         // Lo fa solo il dispositivo in uso (pagina visibile), così due dispositivi aperti non lo fanno insieme.
+        // ── Acconto rapido (v234, Fabio: "devo poter inserire gli acconti da qualsiasi schermata: ordine ricambio, preventivi,
+        // agenda e board lavori; ad oggi le devo mettere sul ponte ed è scomodo"). Scelte di Fabio: pulsante 💶 visibile sulle
+        // schede della Bacheca; per un ordine senza lavoro aperto l'acconto resta sull'ordine (o.acconti) e passa da solo negli
+        // acconti della scheda quando l'ordine si collega alla moto (_passaAccontiOrdine). Gli acconti sono sempre { val, date }.
+        let _accTarget = null;   // { tipo: 'lavoro' | 'ordine', id }
+        function _accontiDi(x) { return _listaJob(x && x.acconti).filter(a => a && (parseFloat(a.val) || 0) > 0); }
+        function _sommaAcconti(x) { return _tondo(_accontiDi(x).reduce((s, a) => s + (parseFloat(a.val) || 0), 0)); }
+        function _totaleLavoro(j) { const t = parseFloat(j && j.totale_lordo) || 0; return t > 0 ? t : _tondo(_listaJob(j && j.conto).reduce((s, c) => s + _totaleRiga(j, c), 0)); }
+        // Ordine collegato a una scheda che c'è ancora: l'acconto va sulla scheda
+        function _lavoroDellOrdine(o) { return o && o.jobId != null && o.jobId !== '' ? db.find(x => String(x.id) === String(o.jobId)) || null : null; }
+        function apriAcconto(tipo, id) {
+            let t = { tipo, id: String(id) };
+            if (tipo === 'ordine') {
+                const o = ordiniDB.find(x => String(x.id) === String(id));
+                if (!o) return;
+                const j = _lavoroDellOrdine(o);
+                if (j) t = { tipo: 'lavoro', id: String(j.id), daOrdine: String(o.id) };
+            }
+            _accTarget = t;
+            $('acc_importo').value = '';
+            $('acc_data').value = getOggiLocale();
+            _renderAcconto();
+            $('modal-acconto').classList.remove('hidden');
+            setTimeout(() => { try { $('acc_importo').focus(); } catch (e) {} }, 30);
+        }
+        function _oggettoAcconto() {
+            if (!_accTarget) return null;
+            return _accTarget.tipo === 'ordine' ? ordiniDB.find(x => String(x.id) === _accTarget.id) || null : db.find(x => String(x.id) === _accTarget.id) || null;
+        }
+        function _renderAcconto() {
+            const x = _oggettoAcconto();
+            if (!x) { closeModal('modal-acconto'); return; }
+            const ordine = _accTarget.tipo === 'ordine';
+            const o = _accTarget.daOrdine ? ordiniDB.find(y => String(y.id) === _accTarget.daOrdine) : null;
+            const nome = ordine ? String(x.cliente || x.rif || '').trim() : `${(x.cognome || '').toUpperCase()} ${x.nome || ''}`.trim();
+            const moto = ordine ? [x.targa, x.moto].filter(Boolean).join(' · ') : [x.targa, `${x.marca || ''} ${x.modello || ''}`.trim()].filter(Boolean).join(' · ');
+            const cosa = ordine ? `📦 ${(parseInt(x.qta, 10) || 1) > 1 ? x.qta + '× ' : ''}${x.desc || ''}` : o ? `📦 per il ricambio ${o.desc || ''}` : x.stato === 'preventivo' ? '📝 Preventivo' : '';
+            $('acc-chi').innerHTML = `<b style="color:white;">${htmlEsc(nome || 'Cliente')}</b>${moto ? ` · ${htmlEsc(moto)}` : ''}${cosa ? `<div style="color:#fbbf24; font-weight:700;">${htmlEsc(cosa)}</div>` : ''}`;
+            const tot = ordine ? _tondo((parseFloat(x.prezzo_cliente) || 0) * (parseInt(x.qta, 10) || 1)) : _totaleLavoro(x), acc = _sommaAcconti(x), resta = _tondo(tot - acc);
+            const box = (et, v, col) => `<div style="background:rgba(0,0,0,0.25); border:1px solid #334155; border-radius:10px; padding:8px 10px;"><div style="color:var(--muted); font-size:0.75rem; font-weight:700;">${et}</div><div style="color:${col}; font-weight:900; font-size:1.05rem; font-variant-numeric:tabular-nums;">${v}</div></div>`;
+            $('acc-riepilogo').innerHTML = box(ordine ? 'Prezzo al cliente' : 'Totale', tot > 0 ? _eurIt(tot) : '—', 'white') + box('Acconti', _eurIt(acc), '#22d3ee')
+                + box(tot > 0 && resta < -0.004 ? 'Anticipo in più' : 'Resta da pagare', tot > 0 ? _eurIt(Math.abs(resta)) : '—', tot > 0 && resta > 0.004 ? 'var(--warning)' : '#22c55e');
+            const lista = _listaJob(x.acconti).map((a, i) => ({ a, i })).filter(({ a }) => a && (parseFloat(a.val) || 0) > 0);
+            $('acc-elenco').innerHTML = lista.length ? `<div style="color:var(--muted); font-size:0.75rem; font-weight:800; margin-bottom:4px;">ACCONTI GIÀ VERSATI</div>` + lista.map(({ a, i }) => `<div class="acc-riga" style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-top:1px solid #334155;">
+                    <span><b style="color:white; font-variant-numeric:tabular-nums;">${_eurIt(parseFloat(a.val) || 0)}</b> <span style="color:var(--muted);">· ${htmlEsc(formattaData(a.date) || '')}</span>${a.da_ordine != null ? ' <span style="color:#fbbf24; font-size:0.78rem;">📦 dall\'ordine del ricambio</span>' : ''}</span>
+                    <button type="button" title="Togli questo acconto" onclick="togliAccontoRapido(${i})" style="color:#ef4444; background:transparent; border:1px solid #ef4444; border-radius:6px; cursor:pointer; font-weight:bold; padding:3px 9px;">✕</button></div>`).join('')
+                : '<div style="color:var(--muted); font-size:0.88rem;">Nessun acconto ancora.</div>';
+            $('acc-dove').textContent = ordine ? 'La moto non ha una scheda aperta: l\'acconto resta sull\'ordine e passa da solo nel conto quando arriva la moto.' : 'L\'acconto va sulla scheda della moto: lo ritrovi nel conto, in Bacheca e nella ricevuta.';
+        }
+        function _dopoAcconto() {
+            _renderAcconto();
+            if (currentView === 'board') _dRefreshBoard();
+            else if (currentView === 'preventivi') refreshPreventivi();
+            else if (currentView === 'ordini') refreshOrdini();
+            else if (currentView === 'agenda') refreshAgenda();
+        }
+        function aggiungiAccontoRapido() {
+            const x = _oggettoAcconto();
+            if (!x) return;
+            const testo = $('acc_importo').value.trim(), data = $('acc_data').value;
+            const val = _tondo(_numIt(testo));
+            if (!testo || /[^\d.,\s€-]/.test(testo) || !(val > 0)) return mostraErrore('Scrivi l\'importo dell\'acconto, es. 50 oppure 1.200,50');
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return mostraErrore('Scrivi la data dell\'acconto.');
+            const ordine = _accTarget.tipo === 'ordine';
+            if (ordine ? !_puoSalvare('ordini') : !_puoSalvare('db')) return;
+            if (!ordine && typeof saveSnapshot === 'function') saveSnapshot();
+            x.acconti = _listaJob(x.acconti).concat([{ val, date: data }]);
+            if (ordine) saveOrdini(); else saveDB();
+            $('acc_importo').value = '';
+            mostraToast(`💶 Acconto di ${_eurIt(val)} registrato`);
+            _dopoAcconto();
+        }
+        function togliAccontoRapido(i) {
+            const x = _oggettoAcconto();
+            if (!x) return;
+            const lista = _listaJob(x.acconti), a = lista[i];
+            if (!a || !confirm(`Togliere l'acconto di ${_eurIt(parseFloat(a.val) || 0)} del ${formattaData(a.date) || '—'}?`)) return;
+            const ordine = _accTarget.tipo === 'ordine';
+            if (ordine ? !_puoSalvare('ordini') : !_puoSalvare('db')) return;
+            if (!ordine && typeof saveSnapshot === 'function') saveSnapshot();
+            lista.splice(i, 1);
+            x.acconti = lista;
+            if (ordine) saveOrdini(); else saveDB();
+            _dopoAcconto();
+        }
+        // Un ordine con acconti che si collega a una scheda: gli acconti passano negli acconti della scheda (una volta sola)
+        function _passaAccontiOrdine(o) {
+            const acc = _accontiDi(o), j = _lavoroDellOrdine(o);
+            if (!acc.length || !j) return 0;
+            j.acconti = _listaJob(j.acconti).concat(acc.map(a => ({ val: _tondo(parseFloat(a.val) || 0), date: a.date || getOggiLocale(), da_ordine: o.id })));
+            const tot = _tondo(acc.reduce((s, a) => s + (parseFloat(a.val) || 0), 0));
+            o.acconto_passato = _tondo((Number(o.acconto_passato) || 0) + tot);
+            delete o.acconti;
+            return tot;
+        }
+
         function _agganciaOrdiniInAttesa() {
             if (document.visibilityState !== 'visible' || !_cloud.connesso || !['db', 'ordini'].every(n => _cloud.caricati.has(n))) return;
             const aperti = db.filter(j => j && ['todo', 'doing', 'special'].includes(j.stato));
             if (!aperti.length) return;
             const collegati = [];
+            let passatiAcc = false;
             ordiniDB.forEach(o => {
                 if (!o || !['todo', 'doing', 'done'].includes(o.stato) || (o.jobId != null && o.jobId !== '')) return;
                 const kt = chiaveTarga(o.targa);
@@ -5065,6 +5181,7 @@
                 o.moto = `${j.marca || ''} ${j.modello || ''}`.trim() || o.moto || '';
                 if (!o.clientId && j.clientId) o.clientId = j.clientId;
                 _sincronizzaContoOrdine(o, null);
+                if (_passaAccontiOrdine(o)) passatiAcc = true;
                 collegati.push(j);
             });
             if (!collegati.length) return;
@@ -5072,7 +5189,7 @@
             saveDB();
             const n = collegati.length, j = collegati[0];
             const moto = [...new Set(collegati.map(x => `${x.marca || ''} ${x.modello || ''} ${x.targa || ''}`.replace(/\s+/g, ' ').trim()))].join(', ');
-            mostraToast(`📦 Collegat${n === 1 ? 'o 1 ricambio già ordinato' : 'i ' + n + ' ricambi già ordinati'} per ${moto || 'la moto'}`);
+            mostraToast(`📦 Collegat${n === 1 ? 'o 1 ricambio già ordinato' : 'i ' + n + ' ricambi già ordinati'} per ${moto || 'la moto'}${passatiAcc ? ', con l\'acconto nel conto' : ''}`);
         }
         function _statoApertoJob(j) { return !!j && ['todo', 'doing', 'done', 'special'].includes(j.stato); }
         function _rigaContoOrdine(j, ordineId) {
@@ -6263,6 +6380,7 @@ Moto Garage Marcello — ${MGM_INFO.tel}. A presto! 🏍️`;
                 (o.stato === 'done' && o.tel_cliente) ? `<button type="button" onclick="waOrdineArrivato(${o.id})" style="${pb} border-color:#25d366; color:#25d366;">📲 Avvisa il cliente</button>` : '',
                 j ? `<button type="button" onclick="previewJob('${htmlEsc(o.jobId)}')" style="${pb}">🏍️ Apri la moto</button>` : '',
                 (o.stato === 'todo' && o.fornitore) ? `<button type="button" onclick="copiaElencoFornitore('${safeEncode(o.fornitore)}')" title="Copia i ricambi da ordinare a questo fornitore" style="${pb}">📋 Copia elenco ${htmlEsc(o.fornitore)}</button>` : '',
+                `<button type="button" class="acc-btn-ordine" onclick="apriAcconto('ordine', '${htmlEsc(k)}')" style="${pb} border-color:rgba(34,211,238,0.6); color:#22d3ee;">💶 Acconto</button>`,
                 `<button type="button" onclick="editOrdine(${o.id})" style="${pb}">✏️ Modifica</button>`,
                 indietro ? `<button type="button" onclick="moveOrdine(${o.id}, '${indietro[0]}')" style="${pb}">⬅️ Riporta in ${indietro[1]}</button>` : '',
                 `<button type="button" onclick="deleteOrdine(${o.id})" style="${pb} border-color:rgba(239,68,68,0.5); color:#f87171;">🗑️ Elimina</button>`
@@ -6274,6 +6392,8 @@ Moto Garage Marcello — ${MGM_INFO.tel}. A presto! 🏍️`;
                 ${riga('Cliente', (o.cliente || o.rif) ? htmlEsc(o.cliente || o.rif) + (o.tel_cliente ? ` · <a href="tel:${htmlEsc(o.tel_cliente)}" style="color:#93c5fd;">${htmlEsc(o.tel_cliente)}</a>` : '') : '')}
                 ${riga('Note', htmlEsc(o.note || ''))}
                 ${riga('Prezzi', prezzi)}
+                ${riga('Acconti', (() => { const jj = _lavoroDellOrdine(o), sa = _sommaAcconti(jj || o), pa = Number(o.acconto_passato) || 0;
+                    return [sa > 0 ? `<b style="color:#22d3ee;">${_eurIt(sa)}</b>${jj ? ' sulla scheda della moto' : ' sull\'ordine'}` : '', pa > 0 && !jj ? `${_eurIt(pa)} passati nel conto della moto` : ''].filter(Boolean).join(' · '); })())}
                 ${riga('Date', date)}
                 <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">${bottoni}</div>
             </div>`;
@@ -7667,25 +7787,26 @@ Moto Garage Marcello — ${MGM_INFO.tel}. A presto! 🏍️`;
                     </div>`;
 
                 let primaryBtns = '';
+                const btnAcconto = `<button class="btn-icon btn-acconto" style="flex:0; min-width:34px; background:rgba(34,211,238,0.15); border:1px solid rgba(34,211,238,0.5); color:#22d3ee; font-size:0.9rem;" onclick="apriAcconto('lavoro', ${j.id})" title="Aggiungi un acconto" aria-label="Acconto">💶</button>`;   // v234
                 if(j.stato === 'todo') {
                     primaryBtns = `
                         <button class="btn-icon btn-purple" style="flex:1;" onclick="prenotaDaOfficina(${j.id})" title="Sposta ad un'altra data in Agenda">📅 Fissa App.</button>
                         <button class="btn-icon btn-warning" style="flex:1;" onclick="moveStatus(${j.id}, 'doing')" title="Metti il veicolo sul Ponte">⚙️ Ponte</button>
-                        ${moreMenu}`;
+                        ${btnAcconto}${moreMenu}`;
                 }
                 else if(j.stato === 'doing') {
                     primaryBtns = `
                         <button class="btn-icon btn-purple" style="flex:1;" onclick="openClosingModal(${j.id})" title="Pre-Conto: aggiungi ricambi senza chiudere">📝 Pre-Conto</button>
                         <button class="btn-icon btn-success" style="flex:1;" onclick="openClosingModal(${j.id})" title="Lavoro finito">✅ Fine</button>
                         <button class="btn-icon" style="background:#475569; flex:0;" onclick="moveStatus(${j.id}, 'todo')" title="Riporta a: Appuntamenti Oggi">⬅️</button>
-                        ${moreMenu}`;
+                        ${btnAcconto}${moreMenu}`;
                 }
                 else {
                     primaryBtns = `
                         <button class="btn-icon btn-info" style="flex:1;" onclick="openClosingModal(${j.id})" title="Gestisci pagamenti">💰 Conto</button>
                         <button class="btn-icon btn-wa" style="flex:0.8;" onclick="sendWhatsApp(${j.id})" title="Avvisa il cliente via WhatsApp">📲 WA</button>
                         <button class="btn-icon btn-success" style="flex:1;" onclick="saldaEArchivia(${j.id})" title="Saldato e archiviato">✅ Salda</button>
-                        ${moreMenu}`;
+                        ${btnAcconto}${moreMenu}`;
                 }
                 
                 const noTarga = !j.targa || j.targa.trim() === '';
@@ -7832,6 +7953,7 @@ Moto Garage Marcello — ${MGM_INFO.tel}. A presto! 🏍️`;
                     <span>🕒 ${a.ora||'--:--'} ${a.tipo==='personale'?'💸':''}${a.tipo !== 'personale' && a.tel ? ` <span style="color:#93c5fd; font-weight:600; margin-left:4px;">📞 ${htmlEsc(a.tel)}</span>` : ''}</span>
                     <span style="display:inline-flex; gap:4px;">
                     ${(jobCollegato && !['done', 'archived'].includes(jobCollegato.stato)) ? `<button type="button" onclick="event.stopPropagation(); ordinaRicambioPerJob('${htmlEsc(a.jobId)}')" title="Ordina un ricambio per questa moto" aria-label="Ordina ricambio" style="background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.45); color:#f59e0b; padding:1px 5px; border-radius:4px; cursor:pointer; pointer-events:auto; font-size:0.85rem; line-height:1.3;">📦</button>` : ''}
+                    ${(jobCollegato && jobCollegato.stato !== 'archived') ? `<button type="button" class="ag-acconto" onclick="event.stopPropagation(); apriAcconto('lavoro', '${htmlEsc(a.jobId)}')" title="Aggiungi un acconto" aria-label="Acconto" style="background:rgba(34,211,238,0.15); border:1px solid rgba(34,211,238,0.45); color:#22d3ee; padding:1px 5px; border-radius:4px; cursor:pointer; pointer-events:auto; font-size:0.8rem; line-height:1.2;">💶</button>` : ''}
                     ${a.jobId ? `<span onclick="event.stopPropagation(); previewJob(${a.jobId})" title="Vedi Anteprima Lavori" style="background:rgba(255,255,255,0.1); padding:2px 5px; border-radius:4px; cursor:zoom-in; pointer-events:auto;">🔍</span>` : ''}
                     </span>
                 </div>
@@ -8966,6 +9088,7 @@ A presto!`;
                                 <div class="dropdown-content" style="right:0; top:100%; min-width:250px; z-index:100;">
                                     <button onclick="accettaPreventivo(${p.id})" style="color:var(--success); width:100%; text-align:left; font-weight:bold;">✅ Converti in Commessa</button>
                                     <button onclick="archiviaPreventivo(${p.id})" style="color:#94a3b8; width:100%; text-align:left;">📁 Archivia in Storico</button>
+                                    <button onclick="apriAcconto('lavoro', ${p.id})" style="color:#22d3ee; width:100%; text-align:left;">💶 Acconto</button>
                                     <button onclick="sendWhatsAppPreventivo(${p.id})" style="color:var(--whatsapp); width:100%; text-align:left;">📲 Invia WhatsApp</button>
                                     ${p.assicurativo ? `<button onclick="openInvioPerito(${p.id})" style="color:var(--info); width:100%; text-align:left; font-weight:bold;">📤 Invia al perito</button>` : ''}
                                     <button onclick="openPreventivoForm(${p.id})" style="color:var(--info); width:100%; text-align:left;">✏️ Modifica</button>
