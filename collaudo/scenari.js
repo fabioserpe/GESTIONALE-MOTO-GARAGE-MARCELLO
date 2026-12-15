@@ -3194,6 +3194,86 @@
     switchView('board'); await attendi(40);
   });
 
+  await passo('Acconto rapido', async () => {
+    // v234 (Fabio): acconti da Bacheca, Agenda, Preventivi e Ordini ricambi senza mettere la moto sul ponte
+    const el = id => document.getElementById(id);
+    const dbPrima = JSON.parse(JSON.stringify(fb.leggi('db'))), ordPrima = JSON.parse(JSON.stringify(fb.leggi('ordini') || [])), agPrima = JSON.parse(JSON.stringify(fb.leggi('agenda') || []));
+    const J = (id, stato, extra) => Object.assign({ id, stato, data: oggi, cognome: 'ZZACC', nome: 'PROVA', tel: '3330001111', marca: 'HONDA', modello: 'SH 300', targa: 'AC' + id, conto: [], totale_lordo: 0, clientId: 'c-acc' + id, lavori_richiesti: 'TAGLIANDO' }, extra || {});
+    fb.scritturaRemota({
+      db: Object.values(dbPrima).concat([J(91001, 'todo'), J(91002, 'doing', { conto: [{ desc: 'PASTIGLIE', price: 40, qty: 2, iva: 22 }], totale_lordo: 80 }), J(91003, 'done', { conto: [{ desc: 'GOMMA', price: 100, qty: 1, iva: 22 }], totale_lordo: 100, data_chiusura: oggi }), J(91004, 'preventivo', { conto: [{ desc: 'KIT', price: 300, qty: 1, iva: 22 }], totale_lordo: 300 })]),
+      agenda: Object.values(agPrima).concat([{ id: 92001, tipo: 'officina', jobId: 91001, data: oggi, ora: '10:00', cliente: 'ZZACC PROVA', moto: 'HONDA SH 300 - AC91001', raw_targa: 'AC91001', note: 'TAGLIANDO' }]),
+      ordini: Object.values(ordPrima).concat([
+        { id: 93001, desc: 'FILTRO OLIO', stato: 'doing', jobId: 91002, targa: 'AC91002', moto: 'HONDA SH 300', cliente: 'ZZACC PROVA', qta: 1, data: oggi },
+        { id: 93002, desc: 'CASCO', stato: 'todo', targa: 'AC99999', moto: 'YAMAHA TMAX', cliente: 'ZZACC NUOVO', clientId: 'c-accnew', prezzo_cliente: 200, qta: 1, data: oggi },
+        { id: 93003, desc: 'BAULETTO', stato: 'todo', cliente: 'ZZACC PROVA', qta: 1, data: oggi, acconti: [{ val: 25, date: oggi }] },
+      ]),
+    });
+    await attendi(60);
+    const jj = id => Object.values(fb.leggi('db')).find(x => x && x.id === id);
+    const oo = id => Object.values(fb.leggi('ordini')).find(x => x && x.id === id);
+    switchView('board'); await attendi(60);
+    const card = id => [...document.querySelectorAll('.card-compact')].find(c => c.textContent.includes('AC' + id));
+    ok([91001, 91002, 91003].every(id => card(id) && card(id).querySelector('.btn-acconto')), 'Bacheca: pulsante 💶 su ogni scheda (appuntamento, sul ponte, pronta)');
+    card(91001).querySelector('.btn-acconto').click(); await attendi(30);
+    ok(!el('modal-acconto').classList.contains('hidden') && el('acc-chi').textContent.includes('ZZACC') && el('acc-chi').textContent.includes('AC91001') && el('acc_data').value === oggi && el('acc-elenco').textContent.includes('Nessun acconto'), 'Finestra: cliente, moto e data di oggi già scritti');
+    let n = nScr();
+    el('acc_importo').value = 'abc'; aggiungiAccontoRapido();
+    el('acc_importo').value = '0'; aggiungiAccontoRapido();
+    ok(nScr() === n, 'Importo non valido o zero: non salva');
+    el('acc_importo').value = '1.200,50'; aggiungiAccontoRapido(); await attendi(30);
+    ok(jj(91001).acconti.length === 1 && jj(91001).acconti[0].val === 1200.5 && jj(91001).acconti[0].date === oggi && jj(91001).stato === 'todo' && fb.scritture.slice(n).filter(w => w.chiavi.some(k => /^db\//.test(k))).length === 1, 'Appuntamento: acconto di 1.200,50 salvato senza mettere la moto sul ponte (una sola scrittura)');
+    await attendi(400);
+    ok(el('acc-elenco').textContent.includes('1200,50') && el('acc_importo').value === '' && card(91001).textContent.includes('Acconti: €1200.50'), 'Finestra e Bacheca mostrano subito l\'acconto');
+    el('acc-elenco').querySelector('.acc-riga button').click(); await attendi(30);
+    ok(_listaJob(jj(91001).acconti).length === 0 && el('acc-elenco').textContent.includes('Nessun acconto'), '✕ toglie un acconto');
+    closeModal('modal-acconto');
+    card(91002).querySelector('.btn-acconto').click(); await attendi(20);
+    el('acc_importo').value = '30'; aggiungiAccontoRapido(); await attendi(20);
+    const rp = el('acc-riepilogo').textContent;
+    ok(rp.includes('80,00') && rp.includes('30,00') && rp.includes('50,00') && rp.includes('Resta da pagare'), 'Riepilogo: totale 80, acconti 30, resta 50');
+    closeModal('modal-acconto');
+    switchView('agenda'); await attendi(60);
+    const ag = [...document.querySelectorAll('.agenda-card')].find(c => c.textContent.includes('ZZACC'));
+    ok(ag && ag.querySelector('.ag-acconto'), 'Agenda: 💶 sull\'appuntamento con la moto');
+    ag.querySelector('.ag-acconto').click(); await attendi(20);
+    ok(!el('modal-acconto').classList.contains('hidden') && el('acc-chi').textContent.includes('AC91001'), 'Agenda: 💶 apre l\'acconto della moto (non la modifica dell\'appuntamento)');
+    el('acc_importo').value = '20'; aggiungiAccontoRapido(); await attendi(20);
+    ok(_sommaAcconti(jj(91001)) === 20, 'Agenda: acconto salvato sulla scheda');
+    closeModal('modal-acconto');
+    switchView('preventivi'); await attendi(60);
+    const bP = [...document.querySelectorAll('#view-preventivi button')].find(b => b.textContent.includes('💶 Acconto') && String(b.getAttribute('onclick')).includes('91004'));
+    ok(!!bP, 'Preventivi: "💶 Acconto" nel menu Azioni');
+    bP.click(); await attendi(20);
+    ok(el('acc-chi').textContent.includes('Preventivo') && el('acc-riepilogo').textContent.includes('300,00'), 'Preventivo: la finestra mostra il totale del preventivo');
+    el('acc_importo').value = '100'; aggiungiAccontoRapido(); await attendi(20);
+    ok(_sommaAcconti(jj(91004)) === 100 && jj(91004).stato === 'preventivo', 'Preventivo: acconto salvato, resta un preventivo');
+    closeModal('modal-acconto');
+    // Ordini ricambi
+    ok(_rigaOrdine(ordiniDB.find(o => o.id === 93001)).includes('acc-btn-ordine'), 'Ordini: "💶 Acconto" nel dettaglio del ricambio');
+    apriAcconto('ordine', '93001'); await attendi(20);
+    ok(el('acc-chi').textContent.includes('per il ricambio FILTRO OLIO') && el('acc-chi').textContent.includes('AC91002'), 'Ordine con la moto in officina: l\'acconto va sulla sua scheda');
+    el('acc_importo').value = '15'; aggiungiAccontoRapido(); await attendi(20);
+    ok(_sommaAcconti(jj(91002)) === 45 && !oo(93001).acconti, 'Ordine con la moto in officina: acconto nella scheda (30 + 15), niente sull\'ordine');
+    closeModal('modal-acconto');
+    apriAcconto('ordine', '93002'); await attendi(20);
+    ok(el('acc-dove').textContent.includes('resta sull\'ordine') && el('acc-riepilogo').textContent.includes('Prezzo al cliente') && el('acc-riepilogo').textContent.includes('200,00'), 'Ordine senza moto in officina: la finestra dice che resta sull\'ordine');
+    n = nScr();
+    el('acc_importo').value = '50'; aggiungiAccontoRapido(); await attendi(20);
+    ok(oo(93002).acconti.length === 1 && oo(93002).acconti[0].val === 50 && !fb.scritture.slice(n).some(w => w.chiavi.some(k => /^db/.test(k))), 'Ordine senza moto: acconto salvato sull\'ordine');
+    ok(_rigaOrdine(ordiniDB.find(o => o.id === 93002)).includes('50,00') && _rigaOrdine(ordiniDB.find(o => o.id === 93002)).includes('sull\'ordine'), 'Dettaglio dell\'ordine: "Acconti 50,00 € sull\'ordine"');
+    closeModal('modal-acconto');
+    fb.scritturaRemota({ db: Object.values(fb.leggi('db')).concat([J(91009, 'todo', { targa: 'AC99999', marca: 'YAMAHA', modello: 'TMAX', clientId: 'c-accnew' })]) });
+    await attendi(80);
+    ok(String(oo(93002).jobId) === '91009' && !oo(93002).acconti && oo(93002).acconto_passato === 50 && _listaJob(jj(91009).acconti).some(a => a.val === 50 && a.da_ordine === 93002), 'Arriva la moto: l\'ordine si collega da solo e l\'acconto passa negli acconti della scheda');
+    ok(_rigaOrdine(ordiniDB.find(o => o.id === 93002)).includes('sulla scheda della moto'), 'Dettaglio dell\'ordine: ora l\'acconto risulta sulla scheda della moto');
+    editOrdine(93003); await attendi(20);
+    el('ord_job').value = '91001'; addOrdine(); await attendi(30);
+    ok(String(oo(93003).jobId) === '91001' && !oo(93003).acconti && _sommaAcconti(jj(91001)) === 45, 'Ordine collegato a mano a una moto: i suoi acconti passano nella scheda (20 + 25)');
+    fb.scritturaRemota({ db: dbPrima, ordini: ordPrima, agenda: agPrima }, false);
+    await attendi(60);
+    switchView('board'); await attendi(40);
+  });
+
   await passo('Senza internet', async () => {
     switchView('board');
     const striscia = document.getElementById('rete-striscia');
