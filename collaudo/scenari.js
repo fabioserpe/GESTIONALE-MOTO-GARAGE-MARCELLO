@@ -3224,7 +3224,7 @@
     ok(jj(91001).acconti.length === 1 && jj(91001).acconti[0].val === 1200.5 && jj(91001).acconti[0].date === oggi && jj(91001).stato === 'todo' && fb.scritture.slice(n).filter(w => w.chiavi.some(k => /^db\//.test(k))).length === 1, 'Appuntamento: acconto di 1.200,50 salvato senza mettere la moto sul ponte (una sola scrittura)');
     await attendi(400);
     ok(el('acc-elenco').textContent.includes('1200,50') && el('acc_importo').value === '' && card(91001).textContent.includes('Acconti: €1200.50'), 'Finestra e Bacheca mostrano subito l\'acconto');
-    el('acc-elenco').querySelector('.acc-riga button').click(); await attendi(30);
+    el('acc-elenco').querySelector('.acc-riga .acc-togli').click(); await attendi(30);
     ok(_listaJob(jj(91001).acconti).length === 0 && el('acc-elenco').textContent.includes('Nessun acconto'), '✕ toglie un acconto');
     closeModal('modal-acconto');
     card(91002).querySelector('.btn-acconto').click(); await attendi(20);
@@ -3270,6 +3270,78 @@
     el('ord_job').value = '91001'; addOrdine(); await attendi(30);
     ok(String(oo(93003).jobId) === '91001' && !oo(93003).acconti && _sommaAcconti(jj(91001)) === 45, 'Ordine collegato a mano a una moto: i suoi acconti passano nella scheda (20 + 25)');
     fb.scritturaRemota({ db: dbPrima, ordini: ordPrima, agenda: agPrima }, false);
+    await attendi(60);
+    switchView('board'); await attendi(40);
+  });
+
+  await passo('Ricevuta dell\'acconto', async () => {
+    // v235 (Fabio): ricevuta dell'acconto al cliente su WhatsApp, dalla finestra 💶 Acconto e dal conto
+    const el = id => document.getElementById(id);
+    const dbPrima = JSON.parse(JSON.stringify(fb.leggi('db'))), ordPrima = JSON.parse(JSON.stringify(fb.leggi('ordini') || []));
+    const aperti = [], openVero = window.open;
+    const testo = u => decodeURIComponent(String(u || '').split('?text=')[1] || '');
+    window.open = u => { aperti.push(String(u)); return null; };
+    try {
+      fb.scritturaRemota({
+        db: Object.values(dbPrima).concat([
+          { id: 94001, stato: 'doing', data: oggi, cognome: 'ZZRIC', nome: 'MARIO', tel: '333 444 5555', marca: 'HONDA', modello: 'SH 300', targa: 'RC94001', conto: [{ desc: 'PASTIGLIE', price: 40, qty: 2, iva: 22 }], totale_lordo: 80, clientId: 'c-ric1', acconti: [{ val: 10, date: '2026-12-01' }] },
+          { id: 94002, stato: 'todo', data: oggi, cognome: 'ZZRIC', nome: 'SENZATEL', tel: '', marca: 'YAMAHA', modello: 'TMAX', targa: 'RC94002', conto: [], totale_lordo: 0, clientId: 'c-ric2' },
+        ]),
+        ordini: Object.values(ordPrima).concat([{ id: 95001, desc: 'CASCO', stato: 'todo', targa: 'RC95001', moto: 'BMW R 1250', cliente: 'ZZRIC LUIGI', tel_cliente: '3401112222', prezzo_cliente: 150, qta: 2, data: oggi }]),
+      });
+      await attendi(60);
+      apriAcconto('lavoro', 94001); await attendi(20);
+      ok(el('acc-ricevuta').textContent.trim() === '' && el('acc-elenco').querySelectorAll('.acc-ricevuta-btn').length === 1, 'Finestra: "📲 Ricevuta" accanto all\'acconto già versato, nessun riquadro prima di aggiungerne uno');
+      el('acc_importo').value = '30'; aggiungiAccontoRapido(); await attendi(30);
+      const b = el('acc-ricevuta').querySelector('button');
+      ok(!!b && el('acc-ricevuta').textContent.includes('30,00') && b.textContent.includes('Manda la ricevuta'), 'Dopo l\'acconto: "✅ Acconto registrato" con "📲 Manda la ricevuta su WhatsApp"');
+      const n = nScr();
+      b.click();
+      const u = aperti.pop() || '', tx = testo(u);
+      ok(u.startsWith('https://wa.me/393334445555?text='), 'Ricevuta: si apre la chat WhatsApp del cliente');
+      ok(tx.includes('Ciao MARIO') && tx.includes('acconto di 30,00') && tx.includes(formattaData(oggi)) && tx.includes('HONDA SH 300') && tx.includes('RC94001') && tx.includes('Totale provvisorio: 80,00') && tx.includes('Acconti versati in tutto: 40,00') && tx.includes('Resta da pagare: 40,00') && tx.includes(MGM_INFO.nome) && tx.includes(MGM_INFO.tel), 'Testo: acconto, data, moto e targa, totale, acconti, resta da pagare, officina');
+      ok(nScr() === n, 'Mandare la ricevuta non scrive niente nel cloud');
+      el('acc-elenco').querySelector('.acc-ricevuta-btn').click();
+      const t1 = testo(aperti.pop());
+      ok(t1.includes('acconto di 10,00') && t1.includes('01/12/2026'), '📲 su un acconto di prima: la ricevuta di quell\'acconto, con la sua data');
+      el('acc-elenco').querySelectorAll('.acc-riga .acc-togli')[1].click(); await attendi(20);
+      ok(el('acc-ricevuta').textContent.trim() === '', 'Tolto l\'acconto appena scritto: sparisce anche il riquadro della ricevuta');
+      el('acc_importo').value = '30'; aggiungiAccontoRapido(); await attendi(20);
+      closeModal('modal-acconto');
+      apriAcconto('lavoro', 94001); await attendi(20);
+      ok(el('acc-ricevuta').textContent.trim() === '', 'Riaprendo la finestra il riquadro non c\'è più');
+      closeModal('modal-acconto');
+      apriAcconto('lavoro', 94002); await attendi(20);
+      el('acc_importo').value = '50'; aggiungiAccontoRapido(); await attendi(20);
+      el('acc-ricevuta').querySelector('button').click();
+      const u2 = aperti.pop() || '', t2 = testo(u2);
+      ok(u2.startsWith('https://wa.me/?text=') && t2.includes('acconto di 50,00') && t2.includes('YAMAHA TMAX') && !t2.includes('Resta da pagare') && !t2.includes('Totale'), 'Senza telefono: WhatsApp si apre per scegliere la chat; senza conto niente totale');
+      closeModal('modal-acconto');
+      apriAcconto('ordine', 95001); await attendi(20);
+      el('acc_importo').value = '100'; aggiungiAccontoRapido(); await attendi(20);
+      el('acc-ricevuta').querySelector('button').click();
+      const u3 = aperti.pop() || '', t3 = testo(u3);
+      ok(u3.startsWith('https://wa.me/393401112222?text=') && t3.includes('Ciao ZZRIC LUIGI') && t3.includes('il ricambio *CASCO* ×2') && t3.includes('BMW R 1250, targa RC95001') && t3.includes('Prezzo del ricambio: 300,00') && t3.includes('Resta da pagare: 200,00'), 'Ricambio ordinato: ricevuta con il ricambio, la moto e il suo prezzo');
+      closeModal('modal-acconto');
+      openClosingModal(94001); await attendi(40);
+      const righe = [...document.querySelectorAll('#conto-acconti-container .acc-row')];
+      ok(righe.length === 2 && righe.every(r => r.querySelector('.acc-ric-conto')) && righe.every(r => r.querySelector('.c_acc_val').type === 'text') && righe[0].querySelector('.c_acc_val').value === '10', 'Conto: 📲 accanto a ogni acconto, importo in una casella di testo');
+      righe[1].querySelector('.acc-ric-conto').click();
+      const t4 = testo(aperti.pop());
+      ok(t4.includes('acconto di 30,00') && t4.includes('Resta da pagare: 40,00'), 'Conto: 📲 manda la ricevuta dell\'acconto salvato');
+      addAcconto('conto-acconti-container', 'c_acc_val', 'c_acc_date', calcContoTotal, '', '', false);
+      const nuova = [...document.querySelectorAll('#conto-acconti-container .acc-row')].pop();
+      nuova.querySelector('.c_acc_val').value = '1.200,50';
+      const k = aperti.length;
+      nuova.querySelector('.acc-ric-conto').click();
+      ok(aperti.length === k, 'Conto: acconto non ancora salvato → nessun messaggio, chiede di salvare prima');
+      ok(extractList('#conto-acconti-container .acc-row', '.c_acc_val', '.c_acc_date', true).map(a => a.val).join('|') === '10|30|1200.5', 'Conto: "1.200,50" letto come 1200,50 € (prima la casella lo leggeva 1,20)');
+      addAcconto('conto-acconti-container', 'c_acc_val', 'c_acc_date', calcContoTotal, 12.5, oggi, false);
+      ok([...document.querySelectorAll('#conto-acconti-container .c_acc_val')].pop().value === '12,5', 'Conto: un acconto con i centesimi si vede con la virgola');
+      closeModal('modal-conto');
+      ok(!document.querySelector('#acconti-container .acc-ric-conto') && !document.querySelector('#app-acconti-container .acc-ric-conto'), 'Nuova scheda e Agenda: niente 📲 (lì l\'acconto non è ancora salvato)');
+    } finally { window.open = openVero; }
+    fb.scritturaRemota({ db: dbPrima, ordini: ordPrima }, false);
     await attendi(60);
     switchView('board'); await attendi(40);
   });
