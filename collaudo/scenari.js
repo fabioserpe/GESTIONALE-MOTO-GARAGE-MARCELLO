@@ -19,12 +19,12 @@
   const campo = (id, v) => { const e = document.getElementById(id); if (!e) throw new Error('campo mancante ' + id); e.value = v; };
   async function passo(nome, fn) { try { await fn(); } catch (e) { ok(false, nome + ': eccezione ' + (e && e.message)); } }
 
-  for (let i = 0; i < 300 && fb.inAttesa.length < 24; i++) await attendi(20);
+  for (let i = 0; i < 300 && fb.inAttesa.length < 25; i++) await attendi(20);
   await attendi(50);
 
   await passo('Avvio', async () => {
     ok(document.getElementById('app-shell').style.display === 'flex', 'Avvio: accesso simulato, gestionale visibile');
-    ok(fb.inAttesa.length === 24, 'Avvio: tutte le 24 sezioni in ascolto (' + fb.inAttesa.length + ')');
+    ok(fb.inAttesa.length === 25, 'Avvio: tutte le 25 sezioni in ascolto (' + fb.inAttesa.length + ')');
     ok(ovVisibile() && ovTitolo() === 'Caricamento dati…', 'Avvio: pannello "Caricamento dati…" finché i dati non arrivano');
     const n = nScr(), a = fb.alerts.length;
     db.push({ id: 999, cognome: 'PRIMA DEL CARICAMENTO' });
@@ -3346,6 +3346,166 @@
     fb.scritturaRemota({ db: dbPrima, ordini: ordPrima }, false);
     await attendi(60);
     switchView('board'); await attendi(40);
+  });
+
+  await passo('Prezzi e km con il punto, magazzino e Storico (v237)', async () => {
+    // v237 (Fabio, controllo del 29/12): "1.200" nelle caselle dei prezzi diventava 1,20 € e "15.000" km diventavano 15;
+    // riaprendo e richiudendo un lavoro il magazzino non si aggiornava; correggendo dallo Storico si perdevano codice del magazzino, ordine e IVA
+    const el = id => document.getElementById(id);
+    const jj = id => recordDi('db', id);
+    const dbPrima = JSON.parse(JSON.stringify(fb.leggi('db'))), agPrima = JSON.parse(JSON.stringify(fb.leggi('agenda') || []));
+    const ordPrima = JSON.parse(JSON.stringify(fb.leggi('ordini') || [])), scadPrima = JSON.parse(JSON.stringify(fb.leggi('scadenze') || [])), usPrima = JSON.parse(JSON.stringify(fb.leggi('moto_usate') || []));
+    const giac = () => fb.leggi('magazzino/ZZ-OLIO').giacenza;
+    const righe = () => [...document.querySelectorAll('#conto-rows tr.voce-row')];
+    fb.scritturaRemota({
+      'magazzino/ZZ-OLIO': { codice: 'ZZ-OLIO', nome: 'OLIO PROVA', marca: 'MOTUL', categoria: 'LUBRIFICANTI', giacenza: 20, prezzo: 8, prezzo_pubblico: 15, min_stock: 1 },
+      'magazzino/ZZ-FIL': { codice: 'ZZ-FIL', nome: 'FILTRO PROVA', marca: 'HIFLO', categoria: 'MOTORE', giacenza: 10, prezzo: 4, prezzo_pubblico: 9, min_stock: 1 },
+      db: Object.values(dbPrima).concat([
+        { id: 96001, stato: 'doing', data: oggi, cognome: 'ZZMAG', nome: 'UNO', tel: '3331112222', marca: 'HONDA', modello: 'CB 500', targa: 'MG96001', km: '', conto: [{ desc: 'OLIO PROVA', price: 15, qty: 2, iva: 22, mag_codice: 'ZZ-OLIO' }, { desc: 'MANODOPERA', price: 30, qty: 1, iva: 22, mag_codice: '' }], totale_lordo: 60, acconti: [{ val: 20, date: '2026-12-02', da_ordine: 97002 }], clientId: 'c-zzmag1' },
+        { id: 96002, stato: 'done', data: '2026-11-20', data_chiusura: '2026-11-20', cognome: 'ZZMAG', nome: 'VECCHIO', tel: '3331113333', marca: 'YAMAHA', modello: 'MT 07', targa: 'MG96002', conto: [{ desc: 'OLIO PROVA', price: 15, qty: 1, iva: 22, mag_codice: 'ZZ-OLIO' }], totale_lordo: 15, clientId: 'c-zzmag2' },
+        { id: 96003, stato: 'archived', data: '2026-10-05', data_chiusura: '2026-10-05', cognome: 'ZZSTO', nome: 'RICO', tel: '3331114444', marca: 'KTM', modello: 'DUKE 390', targa: 'ST96003', km: '15.000',
+          conto: [{ desc: 'FILTRO PROVA', price: 10, qty: 2, iva: 22, mag_codice: 'ZZ-FIL' }, { desc: 'SPESE', price: 5, qty: 1, iva: 0 }, { desc: 'CERCHIO 17"', price: 100, qty: 1, iva: 22, ordine_id: '97001' }, { desc: 'BOLLO', price: 16, qty: 1, iva: 0 }],
+          totale_lordo: 141, acconti: [{ val: 50, date: '2026-10-01', da_ordine: 97001 }], clientId: 'c-zzsto' },
+      ]),
+    }, false);
+    await attendi(80);
+
+    // Caselle
+    const euro = ['ord_prezzo', 'ord_prezzo_cliente', 'lo-prezzo', 'mag-new-prezzo', 'mag-new-prezzo-pubblico', 'scad-importo', 'usata-prezzo', 'oa-prezzo', 'oa-prezzo-pubblico'];
+    ok(euro.every(id => el(id) && el(id).type === 'text' && el(id).inputMode === 'decimal'), 'Caselle dei prezzi (ordini, magazzino, scadenzario, moto usate, ordini abbigliamento): testo con la tastiera dei numeri');
+    const kmIds = ['f_km', 'app_km', 'm_app_km', 'p_km', 'usata-km', 'vc-km'];
+    ok(kmIds.every(id => el(id) && el(id).type === 'text' && el(id).inputMode === 'numeric'), 'Caselle dei km (Nuova, Agenda, Preventivo, Moto usate, consegna vendita): testo con la tastiera dei numeri');
+    ok(_kmTesto('15.000') === '15000' && _kmTesto('15000 km') === '15000' && _kmTesto('') === '' && _vIt(12.5) === '12,5' && _vIt('') === '' && _vIt(0) === '0', 'km "15.000" → 15000; importi mostrati con la virgola');
+    ok(_kmFuoriOrdine({ id: 'x', targa: 'ST96003', data: oggi }, 9000).includes('15.000'), 'Km più bassi di un lavoro precedente scritto "15.000": l\'avviso c\'è (prima lo leggeva 15 km)');
+
+    // Modifica della scheda: km e acconto dall'ordine
+    editJob(96001); await attendi(30);
+    campo('f_km', '15.000');
+    saveJob('doing'); await attendi(40);
+    ok(jj(96001).km === '15000' && jj(96001).stato === 'doing' && jj(96001).acconti.length === 1 && jj(96001).acconti[0].da_ordine === 97002, 'Modifica della scheda: "15.000" km salvati come 15000 (prima 15) e l\'acconto arrivato dall\'ordine resta segnato');
+
+    // Conto: prezzi e magazzino
+    openClosingModal(96001); await attendi(40);
+    ok(righe().length === 2 && righe().every(r => r.querySelector('.r-price').type === 'text' && r.querySelector('.r-price').inputMode === 'decimal') && righe()[0].querySelector('.r-price').value === '15', 'Conto: prezzi in caselle di testo con la tastiera dei numeri');
+    righe()[1].querySelector('.r-price').value = '1.200,50'; calcContoTotal();
+    ok(el('conto-barra-totale').textContent.includes('1230.50'), 'Conto: "1.200,50" conta 1200,50 € nel totale (prima 1,20 €)');
+    righe()[1].querySelector('.r-price').value = '1.200'; calcContoTotal();
+    const g0 = giac();
+    saveJobConConto('doing'); await attendi(30);
+    ok(jj(96001).conto[1].price === 1200 && jj(96001).totale_lordo === 1230 && giac() === g0 && !jj(96001).mag_conteggio, 'Pre-conto: "1.200" salvato come 1200 €, magazzino non ancora scalato');
+    ok(jj(96001).acconti[0].da_ordine === 97002, 'Salvando il conto l\'acconto arrivato dall\'ordine resta segnato (prima la scritta si perdeva)');
+    openClosingModal(96001); await attendi(40);
+    addVoceConto('PROVA', 12.5, 22, false);
+    ok(righe().pop().querySelector('.r-price').value === '12,5', 'Conto: un prezzo con i centesimi si vede con la virgola');
+    righe().pop().remove();
+    let n = nScr();
+    saveJobConConto('done'); await attendi(30);
+    ok(giac() === g0 - 2 && jj(96001).mag_conteggio === true && uguali(jj(96001).mag_scalati, { 'ZZ-OLIO': 2 }) && chiaviDa(n).includes('magazzino/ZZ-OLIO'), 'Chiusura: 2 olio scalati, ricordati sulla scheda, nella stessa scrittura');
+    moveStatus(96001, 'doing'); await attendi(30);
+    openClosingModal(96001); await attendi(40);
+    righe()[0].querySelector('.r-qty').value = '3'; calcContoTotal();
+    saveJobConConto('doing'); await attendi(30);
+    ok(giac() === g0 - 2, 'Lavoro riaperto: il pre-conto con un olio in più non scala ancora');
+    openClosingModal(96001); await attendi(40);
+    saveJobConConto('done'); await attendi(30);
+    ok(giac() === g0 - 3 && jj(96001).mag_scalati['ZZ-OLIO'] === 3, 'Richiuso con un olio in più: scalato solo quello aggiunto (prima non si scalava niente)');
+    openClosingModal(96001); await attendi(40);
+    saveJobConConto('done'); await attendi(30);
+    ok(giac() === g0 - 3, 'Risalvando il conto chiuso senza cambiare i ricambi il magazzino non cambia');
+    moveStatus(96001, 'doing'); await attendi(30);
+    openClosingModal(96001); await attendi(40);
+    righe()[0].remove(); calcContoTotal();
+    saveJobConConto('done'); await attendi(30);
+    ok(giac() === g0 && !jj(96001).mag_scalati && jj(96001).mag_conteggio === true, 'Richiuso senza l\'olio: i 3 pezzi tornano in giacenza');
+
+    // Lavoro chiuso prima della v237
+    const g1 = giac();
+    moveStatus(96002, 'doing'); await attendi(30);
+    ok(jj(96002).mag_conteggio === true && uguali(jj(96002).mag_scalati, { 'ZZ-OLIO': 1 }), 'Lavoro chiuso prima di questa versione, riaperto: ricorda l\'olio già scalato');
+    openClosingModal(96002); await attendi(40);
+    righe()[0].querySelector('.r-qty').value = '2'; calcContoTotal();
+    saveJobConConto('doing'); await attendi(30);
+    openClosingModal(96002); await attendi(40);
+    saveJobConConto('done'); await attendi(30);
+    ok(giac() === g1 - 1 && jj(96002).data_chiusura === '2026-11-20', 'Richiuso: scalato solo l\'olio aggiunto, data di chiusura invariata (Statistiche uguali)');
+    closeModal('modal-conto');
+
+    // Storico: correzione di un lavoro chiuso
+    openEditStorico(96003, safeEncode('ST96003')); await attendi(30);
+    const er = [...document.querySelectorAll('#es-conto-rows tr')];
+    ok(er.length === 4 && er[0].querySelector('.es-desc').value === 'FILTRO PROVA ×2' && er[0].querySelector('.es-price').value === '20' && er[2].querySelector('.es-desc').value === 'CERCHIO 17"' && er[0].querySelector('.es-price').type === 'text', 'Storico: voci con quantità e totale, la descrizione con " resta intera');
+    er[1].remove();
+    er[0].querySelector('.es-price').value = '24';
+    addVoce('es-conto-rows', 'es-desc', 'es-price', calcEditStoricoTotal, 'MANODOPERA', '30');
+    saveEditStorico(); await attendi(30);
+    const c = jj(96003).conto;
+    ok(c.length === 4 && c[0].desc === 'FILTRO PROVA' && c[0].mag_codice === 'ZZ-FIL' && c[0].qty === 2 && c[0].price === 12, 'Storico: voce corretta, restano quantità e codice del magazzino (2 × 12 = 24)');
+    ok(c[1].desc === 'CERCHIO 17"' && String(c[1].ordine_id) === '97001' && c[1].iva === 22 && c[2].desc === 'BOLLO' && c[2].iva === 0, 'Storico: cancellata una riga in mezzo, l\'IVA non scala più e l\'ordine del ricambio resta collegato');
+    ok(c[3].desc === 'MANODOPERA' && c[3].price === 30 && c[3].iva === 22 && c[3].qty === 1 && jj(96003).totale_lordo === 170, 'Storico: voce nuova al 22%, totale 170 €');
+    ok(jj(96003).acconti.length === 1 && jj(96003).acconti[0].da_ordine === 97001, 'Storico: l\'acconto arrivato dall\'ordine resta segnato');
+    ok(uguali(jj(96003).mag_scalati, { 'ZZ-FIL': 2 }) && fb.leggi('magazzino/ZZ-FIL').giacenza === 10, 'Storico: il magazzino non si tocca, ma si ricorda cosa era stato scalato');
+
+    // Preventivo
+    openPreventivoForm(); await attendi(30);
+    addVocePrev('CERCHIO 17"', '', 22, false);
+    const pr = [...document.querySelectorAll('#p-conto-rows tr.voce-row')].pop();
+    pr.querySelector('.p-price').value = '2.398'; calcPrevTotale();
+    ok(pr.querySelector('.p-desc').value === 'CERCHIO 17"' && pr.querySelector('.p-price').type === 'text' && pr.querySelector('.p-tot-display').textContent.includes('2398.00'), 'Preventivo: "2.398" vale 2398 € (prima 2,40) e una descrizione con " resta intera');
+    switchView('board'); await attendi(30);
+
+    // Ordine ricambio
+    svuotaModuloOrdine();
+    campo('ord_desc', 'zz pezzo prova'); campo('ord_prezzo', '1.100'); campo('ord_prezzo_cliente', '1.250,50'); addOrdine(); await attendi(30);
+    const oz = Object.values(fb.leggi('ordini') || {}).find(o => o && o.desc === 'ZZ PEZZO PROVA');
+    ok(oz && oz.prezzo === 1100 && oz.prezzo_cliente === 1250.5, 'Ordine ricambio: "1.100" e "1.250,50" salvati come 1100 e 1250,50 €');
+    editOrdine(oz.id); await attendi(20);
+    ok(el('ord_prezzo_cliente').value === '1250,5' && el('ord_prezzo').value === '1100', 'Ordine ricambio: riaprendolo i prezzi si vedono con la virgola');
+    svuotaModuloOrdine();
+
+    // Magazzino, scadenzario, moto usate
+    modificaArticoloMag('ZZ-OLIO', 'prezzo', '1.234,5'); await attendi(700);   // la tabella salva dopo 600 ms
+    ok(fb.leggi('magazzino/ZZ-OLIO').prezzo === 1234.5, 'Magazzino: prezzo "1.234,5" scritto in tabella salvato come 1234,50 €');
+    campo('scad-edit-id', ''); campo('scad-desc', 'zz scadenza prova'); campo('scad-data', oggi); campo('scad-importo', '1.153,97'); campo('scad-note', '');
+    salvaScadenza(); await attendi(30);
+    const sz = Object.values(fb.leggi('scadenze') || {}).find(s => s && s.desc === 'ZZ SCADENZA PROVA');
+    ok(sz && sz.importo === 1153.97, 'Scadenzario: "1.153,97" salvato come 1153,97 €');
+    campo('usata-edit-id', ''); campo('usata-marca', 'zzmarca'); campo('usata-cognome', 'zzusata'); campo('usata-km', '15.000'); campo('usata-prezzo', '12.500');
+    salvaUsata(); await attendi(30);
+    const uz = Object.values(fb.leggi('moto_usate') || {}).find(m => m && m.marca === 'ZZMARCA');
+    ok(uz && uz.km === 15000 && uz.prezzo === 12500, 'Moto usate: "15.000" km e "12.500" € salvati come 15000 e 12500');
+
+    fb.scritturaRemota({ db: dbPrima, agenda: agPrima, ordini: ordPrima, scadenze: scadPrima, moto_usate: usPrima, 'magazzino/ZZ-OLIO': null, 'magazzino/ZZ-FIL': null }, false);
+    await attendi(80);
+    switchView('board'); await attendi(40);
+  });
+
+  await passo('Backup automatico (v237)', async () => {
+    // v237 (Fabio: "controllo del backup"): lo script Google scrive /backup_info, il gestionale lo mostra sotto «💾 Backup» nel menu
+    const box = document.getElementById('backup-auto');
+    const n = nScr();
+    try { localStorage.removeItem('mgm_backup_auto_avviso'); } catch (e) {}
+    document.querySelectorAll('.backup-auto-avviso').forEach(x => x.remove());
+    ok(box && box.hidden, 'Backup automatico: senza notizie dallo script il riquadro nel menu non compare');
+    const ora = Date.now();
+    fb.scritturaRemota({ backup_info: { ultimo_ok: ora - 3 * 3600000, ultimo_tentativo: ora - 3 * 3600000, esito: 'ok', lavori: 1234, mb: 12.3 } }, false);
+    await attendi(30);
+    ok(!box.hidden && box.textContent.includes('🟢 Backup automatico riuscito') && box.textContent.includes('1234 lavori') && !box.classList.contains('allarme') && !document.querySelector('.backup-auto-avviso'), 'Backup riuscito da 3 ore: scritta verde nel menu, nessun avviso');
+    fb.scritturaRemota({ backup_info: { ultimo_ok: ora - 50 * 3600000, ultimo_tentativo: ora - 50 * 3600000, esito: 'ok', lavori: 1234 } }, false);
+    await attendi(30);
+    const av = document.querySelector('.backup-auto-avviso');
+    ok(box.classList.contains('allarme') && box.textContent.includes('fermo') && box.textContent.includes('Ultimo riuscito') && !!av && av.textContent.includes('fermo'), 'Backup fermo da 2 giorni: scritta rossa nel menu e avviso in alto');
+    if (av) av.remove();
+    fb.scritturaRemota({ backup_info: { ultimo_ok: ora - 26 * 3600000, ultimo_tentativo: ora - 3600000, esito: 'errore', errore: 'Firebase ha risposto 401' } }, false);
+    await attendi(30);
+    ok(box.classList.contains('allarme') && box.textContent.includes('NON riuscito') && box.title.includes('401') && !document.querySelector('.backup-auto-avviso'), 'Backup non riuscito: scritta rossa con l\'errore; l\'avviso in alto solo una volta al giorno');
+    ok(!fb.scritture.some(w => !w.remota && w.chiavi.some(k => /^backup_info/.test(k))), 'Il gestionale non scrive mai l\'esito del backup');
+    const t = new Date(), base = new Date(t.getFullYear(), t.getMonth(), t.getDate(), 9, 0).getTime();
+    ok(_quandoBackup(new Date(t.getFullYear(), t.getMonth(), t.getDate(), 3, 12).getTime(), base) === 'stanotte alle 03:12' && _quandoBackup(base - 24 * 3600000, base) === 'ieri alle 09:00' && _quandoBackup(base + 3600000, base) === 'oggi alle 10:00', 'Quando: "stanotte alle 03:12", "ieri alle 09:00", "oggi alle 10:00"');
+    ok(!BACKUP_ALTRE.includes('backup_info'), 'L\'esito del backup non entra nel backup manuale (ripristinando tornerebbe vecchio)');
+    fb.scritturaRemota({ backup_info: null }, false);
+    await attendi(30);
+    ok(box.hidden, 'Senza esito il riquadro sparisce');
+    try { localStorage.removeItem('mgm_backup_auto_avviso'); } catch (e) {}
   });
 
   await passo('Senza internet', async () => {

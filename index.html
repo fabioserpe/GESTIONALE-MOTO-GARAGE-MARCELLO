@@ -634,6 +634,11 @@
 #p-conto-rows tr:hover td { box-shadow: inset 0 0 0 999px rgba(99,116,139,0.13) !important; }
 .p-qty::-webkit-inner-spin-button, .p-qty::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
 .r-qty::-webkit-inner-spin-button, .r-qty::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+/* v237: esito del backup automatico notturno, sotto «💾 Backup» nel menu */
+.backup-auto { margin: -2px 10px 6px 14px; padding: 5px 9px; border-radius: 6px; font-size: 0.72rem; line-height: 1.35; color: #86efac; background: rgba(34,197,94,0.09); }
+.backup-auto span { color: var(--muted); }
+.backup-auto.allarme { color: #fecaca; background: rgba(220,38,38,0.25); font-weight: 700; }
+.backup-auto.allarme span { color: #fca5a5; font-weight: 600; }
         #mag-inventory-table .mag-item-row { border-bottom: 2px solid #94a3b8 !important; }
         /* v228 (Fabio: "porta anche la mia a schermo intero"): la cassa del collaboratore occupa tutto lo schermo, su Mac e telefono */
         #modal-collab > .modal-content { width: 100vw !important; max-width: none !important; height: 100vh !important; height: 100dvh !important; max-height: none !important; border-radius: 0 !important; border: none !important; box-shadow: none !important; }
@@ -749,6 +754,7 @@
         <button class="nav-link" data-nav-id="rubrica" style="color:#60a5fa;" onclick="switchView('rubrica', this)">📞 Rubrica</button>
         <button class="nav-link" data-nav-id="export" style="color:#10b981;" onclick="exportExcel()">📊 Export Excel</button>
         <button class="nav-link" data-nav-id="backup" style="color:var(--success);" onclick="exportData()">💾 Backup</button>
+        <div id="backup-auto" class="backup-auto" hidden></div>
         <button class="nav-link" data-nav-id="ripristina" style="color:var(--info);" onclick="document.getElementById('importInput').click()">📂 Ripristina</button>
         </div>
         <input type="file" id="importInput" class="hidden" onchange="importData(event)" accept=".json">
@@ -934,11 +940,11 @@
                     </div>
                     <div>
                         <label>Prezzo Acquisto €</label>
-                        <input id="ord_prezzo" type="number" step="0.01" placeholder="0.00" style="margin:0; text-align:right;">
+                        <input id="ord_prezzo" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" style="margin:0; text-align:right;">
                     </div>
                     <div>
                         <label title="Prezzo IVA inclusa che finisce nel conto del cliente">Prezzo al cliente €</label>
-                        <input id="ord_prezzo_cliente" type="number" step="0.01" min="0" placeholder="0.00" title="Va nel conto della moto collegata" style="margin:0; text-align:right;">
+                        <input id="ord_prezzo_cliente" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" title="Va nel conto della moto collegata" style="margin:0; text-align:right;">
                     </div>
                     <div>
                         <label>Cons. Prevista</label>
@@ -1036,7 +1042,7 @@
                     <div class="flex-row"><input id="f_marca" placeholder="Marca"> <input id="f_modello" placeholder="Modello"> <input id="f_anno" type="number" inputmode="numeric" min="1950" max="2100" step="1" placeholder="Anno" title="Anno della moto: lo ricordo per questa targa" style="flex:0 0 110px; max-width:110px;"></div>
                     <div class="flex-row">
                         <input id="f_targa" placeholder="Targa o Cliente 🔍" list="targhe-salvate" onfocus="resetTargaField(this)" oninput="_avvisoMotoInOfficina()" onblur="autoFillForm('f'); _avvisoMotoInOfficina()"> 
-                        <input id="f_km" type="number" placeholder="KM">
+                        <input id="f_km" type="text" inputmode="numeric" autocomplete="off" placeholder="KM">
                     </div>
                     <div id="nuova-doppione" class="hidden" role="status" style="margin:-4px 0 12px; padding:9px 12px; border-radius:8px; border:1px solid rgba(245,158,11,0.55); background:rgba(245,158,11,0.12); color:#fcd34d; font-size:0.88rem; font-weight:600; display:flex; align-items:center; justify-content:space-between; gap:10px;"></div>
                     
@@ -1114,7 +1120,7 @@
                                 <input id="app_marca" placeholder="Marca moto">
                                 <input id="app_modello" placeholder="Modello">
                                 <input id="app_anno" type="number" inputmode="numeric" min="1950" max="2100" step="1" placeholder="Anno" title="Anno della moto: lo ricordo per questa targa" style="max-width:90px;">
-                                <input id="app_km" type="number" placeholder="KM" style="max-width:90px;">
+                                <input id="app_km" type="text" inputmode="numeric" autocomplete="off" placeholder="KM" style="max-width:90px;">
                             </div>
                             <input id="app_targa" placeholder="Targa" style="margin-top:10px; text-transform:uppercase;">
                         </div>
@@ -1219,7 +1225,7 @@
                     <input id="p_modello" placeholder="Modello" style="margin:0;">
                     <input id="p_anno" type="number" inputmode="numeric" min="1950" max="2100" step="1" placeholder="Anno" title="Anno della moto: lo ricordo per questa targa" style="margin:0;">
                     <input id="p_targa" placeholder="Targa 🔍" list="targhe-salvate" onfocus="resetTargaField(this)" onblur="autoFillForm('p'); aggiornaLibrettoBox()" oninput="aggiornaLibrettoBox()" style="border-color:var(--purple); margin:0;">
-                    <input id="p_km" type="number" placeholder="KM" style="margin:0;">
+                    <input id="p_km" type="text" inputmode="numeric" autocomplete="off" placeholder="KM" style="margin:0;">
                 </div>
 
                 <!-- Preventivo assicurativo -->
@@ -1509,7 +1515,7 @@
                             </div>
                             <div>
                                 <label>Prezzo €</label>
-                                <input type="number" id="lo-prezzo" step="0.01" min="0" placeholder="0.00" style="margin-bottom:0; text-align:right;">
+                                <input type="text" inputmode="decimal" autocomplete="off" id="lo-prezzo" placeholder="0,00" style="margin-bottom:0; text-align:right;">
                             </div>
                             <button type="submit" class="btn btn-info" style="white-space:nowrap; margin-bottom:0; width:auto;">✚ Aggiungi</button>
                             <button type="button" id="lo-cancel-btn" onclick="cancelEditLo()" style="display:none; white-space:nowrap; margin-bottom:0; width:auto; background:transparent; border:1px solid #64748b; color:#94a3b8; border-radius:8px; padding:8px 16px; cursor:pointer; font-size:0.85rem;">✕ Annulla</button>
@@ -1586,11 +1592,11 @@
                         </div>
                         <div>
                             <label>Pr. Acquisto €</label>
-                            <input type="number" id="mag-new-prezzo" step="0.01" min="0" placeholder="0.00" style="margin-bottom:0; text-align:right;">
+                            <input type="text" inputmode="decimal" autocomplete="off" id="mag-new-prezzo" placeholder="0,00" style="margin-bottom:0; text-align:right;">
                         </div>
                         <div>
                             <label>Pr. Pubblico €</label>
-                            <input type="number" id="mag-new-prezzo-pubblico" step="0.01" min="0" placeholder="0.00" style="margin-bottom:0; text-align:right;">
+                            <input type="text" inputmode="decimal" autocomplete="off" id="mag-new-prezzo-pubblico" placeholder="0,00" style="margin-bottom:0; text-align:right;">
                         </div>
                         <button type="submit" id="mag-btn-add-submit" class="btn btn-accent" style="white-space:nowrap; margin-bottom:0; width:auto;">✚ Aggiungi</button>
                     </div>
@@ -1703,7 +1709,7 @@
                             <option value="ALTRO">📄 Altro</option>
                         </select>
                     </div>
-                    <div><label>Importo €</label><input type="number" id="scad-importo" placeholder="0.00" step="0.01" min="0" style="margin:0;"></div>
+                    <div><label>Importo €</label><input type="text" inputmode="decimal" autocomplete="off" id="scad-importo" placeholder="0,00" style="margin:0;"></div>
                     <div><label>Scadenza</label><input type="date" id="scad-data" style="margin:0;"></div>
                 </div>
                 <div style="display:grid; grid-template-columns:2fr 1fr; gap:10px; align-items:end; margin-top:10px;">
@@ -1963,12 +1969,12 @@
                     <input id="usata-marca" placeholder="Marca *" style="flex:1; min-width:120px; margin:0;">
                     <input id="usata-modello" placeholder="Modello *" style="flex:1; min-width:140px; margin:0;">
                     <input id="usata-anno" type="number" placeholder="Anno" style="width:90px; margin:0;">
-                    <input id="usata-km" type="number" placeholder="Km" style="width:110px; margin:0;">
+                    <input id="usata-km" type="text" inputmode="numeric" autocomplete="off" placeholder="Km" style="width:110px; margin:0;">
                 </div>
                 <div class="flex-row" style="flex-wrap:wrap; gap:8px; margin-bottom:8px;">
                     <input id="usata-targa" placeholder="Targa" style="width:130px; margin:0; text-transform:uppercase;">
                     <input id="usata-colore" placeholder="Colore" style="width:120px; margin:0;">
-                    <input id="usata-prezzo" type="number" placeholder="Prezzo richiesto €" step="50" style="flex:1; min-width:160px; margin:0;">
+                    <input id="usata-prezzo" type="text" inputmode="decimal" autocomplete="off" placeholder="Prezzo richiesto €" style="flex:1; min-width:160px; margin:0;">
                 </div>
                 <textarea id="usata-note" placeholder="Condizioni, accessori inclusi, revisioni fatte, motivo vendita..." style="width:100%; min-height:60px; margin-bottom:8px; resize:vertical;"></textarea>
 
@@ -2043,7 +2049,7 @@
                         <input id="m_app_marca" placeholder="Marca">
                         <input id="m_app_modello" placeholder="Modello">
                         <input id="m_app_anno" type="number" inputmode="numeric" min="1950" max="2100" step="1" placeholder="Anno" title="Anno della moto: lo ricordo per questa targa" style="max-width:90px;">
-                        <input id="m_app_km" type="number" placeholder="KM" style="max-width:90px;">
+                        <input id="m_app_km" type="text" inputmode="numeric" autocomplete="off" placeholder="KM" style="max-width:90px;">
                     </div>
                     <div class="flex-row">
                         <input id="m_app_targa" placeholder="Targa o Cliente 🔍" list="targhe-salvate" onfocus="resetTargaField(this)" onblur="autoFillAgenda('m')">
@@ -2315,8 +2321,8 @@
                     <div><label>Marca</label><input type="text" id="oa-marca" list="mag-lista-marche" placeholder="GARI" style="margin:0;"></div>
                     <div><label>Categoria</label><select id="oa-categoria" style="margin:0;"><option value="CASCHI">🪖 Caschi</option><option value="ABBIGLIAMENTO">👕 Abbigliamento</option></select></div>
                     <div><label>Colore</label><input type="text" id="oa-colore" list="mag-lista-colori" placeholder="Nero opaco" style="margin:0;"></div>
-                    <div><label>Pr. Acq. €</label><input type="number" id="oa-prezzo" step="0.01" min="0" placeholder="0.00" style="margin:0; text-align:right;"></div>
-                    <div><label>Pr. Pubb. €</label><input type="number" id="oa-prezzo-pubblico" step="0.01" min="0" placeholder="0.00" style="margin:0; text-align:right;"></div>
+                    <div><label>Pr. Acq. €</label><input type="text" inputmode="decimal" autocomplete="off" id="oa-prezzo" placeholder="0,00" style="margin:0; text-align:right;"></div>
+                    <div><label>Pr. Pubb. €</label><input type="text" inputmode="decimal" autocomplete="off" id="oa-prezzo-pubblico" placeholder="0,00" style="margin:0; text-align:right;"></div>
                 </div>
                 <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:14px;">
                     <label for="oa-set" style="margin:0;">Taglie</label>
@@ -2370,7 +2376,7 @@
             <label for="vc-targa">Targa *</label>
             <input type="text" id="vc-targa" placeholder="Es. GH123AB" autocomplete="off" oninput="_infoConsegnaVendita()">
             <label for="vc-km">Km alla consegna</label>
-            <input type="number" id="vc-km" min="0" step="1" placeholder="0">
+            <input type="text" inputmode="numeric" autocomplete="off" id="vc-km" placeholder="0">
             <div id="vc-info" style="font-size:0.9rem; color:#e2e8f0; background:rgba(0,0,0,0.2); border:1px solid #334155; border-radius:10px; padding:10px 12px; margin-top:4px; line-height:1.5;"></div>
             <div class="flex-row mt-15">
                 <button type="button" class="btn btn-dark" onclick="closeModal('modal-consegna-vendita')" style="flex:1;">Annulla</button>
@@ -2844,6 +2850,7 @@
         let peritiDB = [], librettiInfo = {};
         let garanzieDB = [];
         let venditeDB = [];
+        let _esConto0 = [];   // v237: voci del conto com'erano all'apertura della finestra Modifica dello Storico
         let currentJobId = null, currentEditStoricoId = null, currentEditStoricoPlate = null, isEditing = false, currentView = 'board', currentArchiveFilter = 'all';
         let currentCollabView = null;
         let dataInizioSettimana = new Date(); dataInizioSettimana.setHours(0,0,0,0); const gDay = dataInizioSettimana.getDay(); dataInizioSettimana = new Date(dataInizioSettimana.setDate(dataInizioSettimana.getDate() - gDay + (gDay === 0 ? -6 : 1)));
@@ -3083,6 +3090,10 @@
                 librettiInfo = snap.val() || {};
                 if (currentView === 'crea-prev') aggiornaLibrettoBox();
             });
+
+            // v237: esito del backup automatico notturno (lo scrive lo script Google, il gestionale lo legge soltanto)
+            _ascolta('/backup_info', (snap) => { backupInfo = snap.val() || null; aggiornaBackupAuto(); });
+            if (!_timerBackupAuto) _timerBackupAuto = setInterval(aggiornaBackupAuto, 30 * 60000);
 
         } // fine initFirebaseListeners
 
@@ -3345,6 +3356,55 @@
                 if (_cloud.connesso) _dSincCasse();
             });
             document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') _dSincCasse(); });
+        }
+        // v237 (Fabio: "controllo del backup"): lo script Google «Backup Gestionale» scrive in /backup_info com'è andata ogni notte:
+        // { ultimo_ok, ultimo_tentativo (ms), esito 'ok'|'errore', lavori, mb, errore }. Il gestionale lo mostra sotto «💾 Backup» nel menu
+        // e avvisa (una volta al giorno per dispositivo) se l'ultimo riuscito è più vecchio di BACKUP_AUTO_ORE o se stanotte non è riuscito.
+        let backupInfo = null, _timerBackupAuto = null;
+        const BACKUP_AUTO_ORE = 28;   // il backup parte ogni notte tra le 3 e le 4
+        function _statoBackupAuto(info, ora) {
+            if (!info || typeof info !== 'object') return null;
+            const ok = Number(info.ultimo_ok) || 0, prova = Number(info.ultimo_tentativo) || 0;
+            if (!ok && !prova) return null;
+            const fallito = info.esito === 'errore' && prova >= ok;
+            const fermo = !ok || (ora - ok) > BACKUP_AUTO_ORE * 3600000;
+            return { ok, prova, fallito, fermo, allarme: fallito || fermo, lavori: Number(info.lavori) || 0, errore: String(info.errore || '').slice(0, 300) };
+        }
+        function _quandoBackup(ms, ora) {
+            const d = new Date(ms), o = new Date(ora);
+            const hh = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+            const g = formatDateISO(d);
+            if (g === formatDateISO(o)) return (d.getHours() < 7 ? 'stanotte' : 'oggi') + ' alle ' + hh;
+            if (g === formatDateISO(new Date(o.getFullYear(), o.getMonth(), o.getDate() - 1))) return 'ieri alle ' + hh;
+            return 'il ' + (g.slice(0, 4) === String(o.getFullYear()) ? formattaData(g).slice(0, 5) : formattaData(g)) + ' alle ' + hh;
+        }
+        function aggiornaBackupAuto() {
+            const box = $('backup-auto');
+            if (!box) return;
+            const ora = Date.now(), s = _statoBackupAuto(backupInfo, ora);
+            box.hidden = !s;
+            if (!s) { box.innerHTML = ''; return; }
+            box.classList.toggle('allarme', s.allarme);
+            const ultimo = s.ok ? 'ultimo riuscito ' + _quandoBackup(s.ok, ora) : 'nessun backup riuscito';
+            if (!s.allarme) {
+                box.innerHTML = `🟢 Backup automatico riuscito<br><span>${_quandoBackup(s.ok, ora)}${s.lavori ? ' · ' + s.lavori + ' lavori' : ''}</span>`;
+                box.title = 'Copia completa del database nella cartella «Backup Gestionale» di Google Drive';
+            } else {
+                box.innerHTML = `${s.fallito ? '🔴 Backup automatico NON riuscito' : '🔴 Backup automatico fermo'}<br><span>${s.fallito ? 'Tentativo ' + _quandoBackup(s.prova, ora) + ' · ' : ''}${ultimo.charAt(0).toUpperCase() + ultimo.slice(1)}</span>`;
+                box.title = s.errore ? 'Errore: ' + s.errore : 'Controlla lo script «Backup Gestionale» su script.google.com';
+            }
+            // Avviso una volta al giorno per dispositivo, solo con internet (senza rete la notizia potrebbe essere vecchia)
+            if (!s.allarme || !_cloud.connesso || _locale.inCopia) return;
+            const oggi = getOggiLocale();
+            try { if (localStorage.getItem('mgm_backup_auto_avviso') === oggi) return; localStorage.setItem('mgm_backup_auto_avviso', oggi); } catch (e) {}
+            document.querySelectorAll('.backup-auto-avviso').forEach(x => x.remove());
+            const t = document.createElement('div');
+            t.className = 'backup-auto-avviso';
+            t.style.cssText = 'position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#b91c1c;color:white;padding:14px 22px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.5);z-index:10002;font-weight:700;font-size:0.9rem;width:max-content;max-width:min(90vw, 640px);box-sizing:border-box;text-align:center;cursor:pointer;';
+            t.textContent = `⚠️ ${s.fallito ? 'Il backup automatico di stanotte NON è riuscito' : 'Il backup automatico è fermo'}: ${ultimo}. Dettagli nel menu, sotto «💾 Backup». (clic per chiudere)`;
+            t.onclick = () => t.remove();
+            document.body.appendChild(t);
+            setTimeout(() => t.remove(), 20000);
         }
         function checkBackupReminder() {
             try {
@@ -3736,7 +3796,7 @@
             }
             container.innerHTML = html;
         }
-        function extractList(rS, v1C, v2C, iN = false) { return Array.from($$(rS)).map(r => { const v1 = r.querySelector(v1C)?.value || ''; const v2 = r.querySelector(v2C)?.value || ''; return iN ? { val: _tondo(_numIt(v1)), date: v2 } : { desc: v1, price: parseFloat(v2)||0 }; }).filter(i => i.val > 0 || (i.desc && i.desc.trim() !== '') || i.price > 0); }
+        function extractList(rS, v1C, v2C, iN = false) { return Array.from($$(rS)).map(r => { const v1 = r.querySelector(v1C)?.value || ''; const v2 = r.querySelector(v2C)?.value || ''; return iN ? { val: _tondo(_numIt(v1)), date: v2 } : { desc: v1, price: _numIt(v2) }; }).filter(i => i.val > 0 || (i.desc && i.desc.trim() !== '') || i.price > 0); }
         function getJobsByClient(chiave) { return db.filter(j => `${(j.cognome||'').toUpperCase().trim()} ${(j.nome||'').toUpperCase().trim()}`.trim() === chiave); }
         function getJobsByClientId(clientId) { return db.filter(j => j.clientId === clientId); }
         function genClientId() { return (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : 'c_' + Date.now() + '_' + Math.random().toString(36).substr(2,9); }
@@ -4739,7 +4799,7 @@
         function sincronizzaAnagrafica(targa, nome, cognome, tel, marca, modello, clientId) { if (!targa || String(targa).trim() === '') return; targa = String(targa).toUpperCase().trim(); const ex = db.filter(j => j.targa === targa); if (ex.length > 0) { db.forEach(j => { if (j.targa === targa) { if(nome) j.nome = nome; if(cognome) j.cognome = cognome; if(tel) j.tel = tel; if(marca) j.marca = marca; if(modello) j.modello = modello; if(clientId && !j.clientId) j.clientId = clientId; } }); } else { db.push({ id: genId(), data: getOggiLocale(), nome: nome || '', cognome: cognome || '', tel: tel || '', marca: marca || '', modello: modello || '', targa: targa, km: '', acconti: [], lavori_richiesti: 'Inserimento rapido', stato: 'archived', conto: [], totale_lordo: 0, clientId: clientId || genClientId() }); } }
 
         function addAcconto(cId, vCls, dCls, calcFn = null, val = '', date = '', aF = false) { const div = document.createElement('div'); div.className = `flex-row mb-15 acc-row`; div.innerHTML = `<input type="text" inputmode="decimal" class="${vCls}" value="${val === '' || val == null ? '' : String(val).replace('.', ',')}" style="flex:1; margin:0;" placeholder="Importo €" ${calcFn?`oninput="${calcFn.name}()"`:''}> <input type="date" class="${dCls}" value="${date || getOggiLocale()}" style="flex:1; margin:0;"> <button tabindex="-1" onclick="this.parentElement.remove(); ${calcFn?calcFn.name+'()':''}" style="background:none; border:none; color:var(--accent); cursor:pointer; font-weight:bold; padding:0 5px; font-size:1.1rem;">×</button>`; const c = $(cId); if (c) c.appendChild(div); if (aF) setTimeout(() => { div.querySelector(`.${vCls}`).focus(); }, 10); }
-        function addVoce(cId, dCls, pCls, calcFn, dStr = '', pNum = '', aF = false) { const tr = document.createElement('tr'); tr.className = 'voce-row'; tr.innerHTML = `<td><input type="text" class="${dCls}" placeholder="Voce..." value="${dStr}" style="margin-bottom:5px;"></td><td style="width:110px"><input type="number" class="${pCls}" value="${pNum}" step="0.01" placeholder="0.00" style="margin-bottom:5px;" oninput="${calcFn.name}()"></td><td style="width:30px; text-align:right;"><button tabindex="-1" onclick="this.parentElement.parentElement.remove(); ${calcFn.name}();" style="color:var(--accent); background:none; border:none; cursor:pointer; font-weight:bold; font-size:1.1rem;">×</button></td>`; const c = $(cId); if (c) c.appendChild(tr); if (aF) setTimeout(() => { tr.querySelector(`.${dCls}`).focus(); }, 10); }
+        function addVoce(cId, dCls, pCls, calcFn, dStr = '', pNum = '', aF = false) { const tr = document.createElement('tr'); tr.className = 'voce-row'; tr.innerHTML = `<td><input type="text" class="${dCls}" placeholder="Voce..." value="${htmlEsc(dStr)}" style="margin-bottom:5px;"></td><td style="width:110px"><input type="text" inputmode="decimal" autocomplete="off" class="${pCls}" value="${_vIt(pNum)}" placeholder="0,00" style="margin-bottom:5px;" oninput="${calcFn.name}()"></td><td style="width:30px; text-align:right;"><button tabindex="-1" onclick="this.parentElement.parentElement.remove(); ${calcFn.name}();" style="color:var(--accent); background:none; border:none; cursor:pointer; font-weight:bold; font-size:1.1rem;">×</button></td>`; const c = $(cId); if (c) c.appendChild(tr); if (aF) setTimeout(() => { tr.querySelector(`.${dCls}`).focus(); }, 10); }
 
         // =====================================================================
         // 5. EXPORT / IMPORT / WHATSAPP
@@ -4865,8 +4925,8 @@
                 sku:           $('ord_sku').value.toUpperCase().trim(),
                 fornitore:     $('ord_fornitore').value.toUpperCase().trim(),
                 num_ordine:    $('ord_num_ordine').value.toUpperCase().trim(),
-                prezzo:        parseFloat($('ord_prezzo').value) || 0,
-                prezzo_cliente: parseFloat($('ord_prezzo_cliente').value) || 0,
+                prezzo:        _numIt($('ord_prezzo').value),
+                prezzo_cliente: _numIt($('ord_prezzo_cliente').value),
                 data_consegna: $('ord_data_consegna').value,
                 cliente:       $('ord_cliente').value.trim(),
                 tel_cliente:   $('ord_tel_cliente').value.trim(),
@@ -4940,8 +5000,8 @@
             $('ord_sku').value      = o.sku || '';
             $('ord_fornitore').value= o.fornitore || '';
             $('ord_num_ordine').value = o.num_ordine || '';
-            $('ord_prezzo').value   = o.prezzo || '';
-            $('ord_prezzo_cliente').value = o.prezzo_cliente || '';
+            $('ord_prezzo').value   = _vIt(o.prezzo || '');
+            $('ord_prezzo_cliente').value = _vIt(o.prezzo_cliente || '');
             $('ord_data_consegna').value = o.data_consegna || '';
             $('ord_cliente').value  = o.cliente || '';
             $('ord_tel_cliente').value = o.tel_cliente || '';
@@ -5330,8 +5390,8 @@
             const it = inventarioMag.find(i => String(i.codice || '').toUpperCase() === sku) || inventarioMag.find(i => _up(_skuMag(i)) === sku);
             if (!it) return;
             if (!$('ord_desc').value && it.nome) $('ord_desc').value = it.nome;
-            if (!$('ord_prezzo').value && it.prezzo) $('ord_prezzo').value = it.prezzo;
-            if (!$('ord_prezzo_cliente').value && it.prezzo_pubblico) $('ord_prezzo_cliente').value = it.prezzo_pubblico;
+            if (!$('ord_prezzo').value && it.prezzo) $('ord_prezzo').value = _vIt(it.prezzo);
+            if (!$('ord_prezzo_cliente').value && it.prezzo_pubblico) $('ord_prezzo_cliente').value = _vIt(it.prezzo_pubblico);
         }
 
         // Moto collegata all'ordine: campo nascosto ord_job (id della scheda). Il nome resta per le chiamate esistenti.
@@ -5474,6 +5534,18 @@ Per info chiamaci al ${MGM_INFO.tel}. A presto! 🏍️`;
         }
         function _eurIt(n) { return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(n || 0); }
         function _tondo(n) { return Math.round((n || 0) * 100) / 100; }
+        // v237: un importo nelle caselle di testo, con la virgola (12.5 → "12,5"); vuoto resta vuoto. Le caselle degli euro sono
+        // type="text" inputmode="decimal" lette con _numIt: con type="number" Chrome in italiano leggeva "1.200" come 1,20
+        function _vIt(n) { return n === '' || n == null ? '' : String(n).replace('.', ','); }
+        // v237: risalvando gli acconti scritti nelle caselle (conto, scheda, Storico) restano i dati in più di quelli non cambiati
+        // (es. da_ordine = arrivato dall'ordine del ricambio): stesso importo e stessa data, ogni acconto vecchio usato una volta sola
+        function _conservaDatiAcconti(vecchi, nuovi) {
+            const liberi = (Array.isArray(vecchi) ? vecchi : Object.values(vecchi || {})).filter(a => a && typeof a === 'object');
+            return nuovi.map(a => {
+                const i = liberi.findIndex(v => Math.abs((parseFloat(v.val) || 0) - a.val) < 0.005 && String(v.date || '') === String(a.date || ''));
+                return i < 0 ? a : Object.assign({}, liberi.splice(i, 1)[0], a);
+            });
+        }
         function _chiaveVendita(num) { return String(num || '').trim().toUpperCase().replace(/[.#$\[\]\/'"\\\s]/g, '_'); }
         function _totaliVendita(d) {
             const tot = _numIt(d.prezzoVeicolo) + _numIt(d.spesePratica) - Math.abs(_numIt(d.permuta)) + (d.vociExtra || []).reduce((s, v) => s + _numIt(v && v.amount), 0);
@@ -5812,7 +5884,7 @@ Per info chiamaci al ${MGM_INFO.tel}. A presto! 🏍️`;
             if (!v) return;
             const data = $('vc-data').value;
             const targa = String($('vc-targa').value || '').toUpperCase().replace(/\s+/g, '');
-            const km = String($('vc-km').value || '').trim();
+            const km = _kmTesto($('vc-km').value);
             if (!data) return mostraErrore('Scrivi la data di consegna');
             if (!/^[A-Z0-9]{4,10}$/.test(targa)) return mostraErrore('Scrivi la targa della moto (solo lettere e numeri)');
             if (!_puoSalvare('db', 'tagliandi', 'vendite', 'moto_usate', 'billing')) return;
@@ -7183,6 +7255,7 @@ Moto Garage Marcello — ${MGM_INFO.tel}. A presto! 🏍️`;
             if (!j) return;
             saveSnapshot();
             const wasSpecial = j.stato === 'special';
+            if (['done', 'archived'].includes(j.stato) && !['done', 'archived'].includes(newStatus)) _fissaMagScalati(j);   // v237
             j.stato = newStatus;
 
             // Entra nei Lavori Lunghi: categoria pulita e via dall'agenda (come lo spostamento dall'agenda)
@@ -7260,9 +7333,9 @@ Moto Garage Marcello — ${MGM_INFO.tel}. A presto! 🏍️`;
                 marca: $('f_marca').value.trim(),
                 modello: $('f_modello').value.trim(),
                 targa: $('f_targa').value.toUpperCase().trim(),
-                km: $('f_km').value,
+                km: _kmTesto($('f_km').value),
                 anno: _annoValido($('f_anno') ? $('f_anno').value : '') || _annoDiTarga($('f_targa').value, nowId),
-                acconti: extractList('#acconti-container .acc-row', '.f_acc_val', '.f_acc_date', true),
+                acconti: _conservaDatiAcconti(exIdx > -1 ? db[exIdx].acconti : [], extractList('#acconti-container .acc-row', '.f_acc_val', '.f_acc_date', true)),
                 lavori_richiesti: $('f_lavori').value,
                 stato: finalStato,
                 conto: oldConto,
@@ -8378,7 +8451,7 @@ Moto Garage Marcello — ${MGM_INFO.tel}. A presto! 🏍️`;
             const clienteStr = tipoVal === 'officina' ? `${cognome} ${nome}`.trim() : cognome; 
             const motoStr = tipoVal === 'officina' ? `${marca} ${modello} - ${targa}`.trim() : ''; 
             
-            const kmVal = $(p+'_km') ? ($(p+'_km').value || '') : '';
+            const kmVal = $(p+'_km') ? _kmTesto($(p+'_km').value) : '';
             const annoVal = tipoVal === 'officina' ? (_annoValido($(p+'_anno') ? $(p+'_anno').value : '') || _annoDiTarga(targa)) : '';
             const app = { id: idVal ? parseInt(idVal) : genId(), tipo: tipoVal, jobId: (tipoVal === 'officina' && jobIdVal) ? parseInt(jobIdVal) : null, data: dataVal, ora: oraVal, cliente: clienteStr, moto: motoStr, tel: tel, note: note, km: kmVal, raw_nome: nome, raw_cognome: cognome, raw_marca: marca, raw_modello: modello, raw_targa: targa }; 
             
@@ -8561,7 +8634,7 @@ Moto Garage Marcello — ${MGM_INFO.tel}. A presto! 🏍️`;
                     </div>
                 </td>
                 <td style="width:120px; padding:7px 10px; background:white; border-right:1px solid #cbd5e1;">
-                    <input type="number" class="r-price" value="${pNum}" step="0.01" placeholder="0.00" style="margin-bottom:0; text-align:right; background:transparent; border:none; color:#1e293b; font-weight:700; width:100%; outline:none;" oninput="calcContoTotal()" onchange="calcContoTotal()"
+                    <input type="text" inputmode="decimal" autocomplete="off" class="r-price" value="${_vIt(pNum)}" placeholder="0,00" style="margin-bottom:0; text-align:right; background:transparent; border:none; color:#1e293b; font-weight:700; width:100%; outline:none;" oninput="calcContoTotal()" onchange="calcContoTotal()"
                         onkeydown="if(event.key==='Enter'){event.preventDefault(); event.stopPropagation(); const q=this.closest('tr').querySelector('.r-qty'); setTimeout(()=>q.focus(),0);}">
                 </td>
                 <td style="width:130px; padding:5px 8px; background:#334155; border-right:1px solid #475569; text-align:center;">
@@ -8591,11 +8664,11 @@ Moto Garage Marcello — ${MGM_INFO.tel}. A presto! 🏍️`;
             tr.style.cssText = 'border-bottom:2px solid #94a3b8; background:white;';
             tr.innerHTML = `
                 <td style="padding:7px 12px; background:#f8fafc; border-right:1px solid #cbd5e1; color:#1e293b;">
-                    <input type="text" class="p-desc" placeholder="Voce preventivo..." value="${dStr}" style="margin-bottom:0;background:transparent;border:none;color:#1e293b;font-weight:600;padding:0;width:100%;outline:none;"
+                    <input type="text" class="p-desc" placeholder="Voce preventivo..." value="${htmlEsc(dStr)}" style="margin-bottom:0;background:transparent;border:none;color:#1e293b;font-weight:600;padding:0;width:100%;outline:none;"
                         onkeydown="if(event.key==='Enter'){event.preventDefault();event.stopPropagation();this.closest('tr').querySelector('.p-price').focus();}">
                 </td>
                 <td style="width:120px; padding:7px 10px; background:white; border-right:1px solid #cbd5e1;">
-                    <input type="number" class="p-price" value="${pNum}" step="0.01" placeholder="0.00" style="margin-bottom:0;text-align:right;background:transparent;border:none;color:#1e293b;font-weight:700;width:100%;padding:0 !important;outline:none;"
+                    <input type="text" inputmode="decimal" autocomplete="off" class="p-price" value="${_vIt(pNum)}" placeholder="0,00" style="margin-bottom:0;text-align:right;background:transparent;border:none;color:#1e293b;font-weight:700;width:100%;padding:0 !important;outline:none;"
                         oninput="calcPrevTotale()" onchange="calcPrevTotale()"
                         onkeydown="if(event.key==='Enter'){event.preventDefault();event.stopPropagation();this.closest('tr').querySelector('.p-qty').focus();}">
                 </td>
@@ -8678,7 +8751,7 @@ Moto Garage Marcello — ${MGM_INFO.tel}. A presto! 🏍️`;
             if (container) container.appendChild(badge);
             // Compila prezzo unitario dal magazzino e sposta focus su qtà
             const priceInput = tr.querySelector('.r-price');
-            if (priceInput && prezzo > 0) priceInput.value = prezzo.toFixed(2);
+            if (priceInput && prezzo > 0) priceInput.value = _vIt(prezzo.toFixed(2));
             const qtyInput = tr.querySelector('.r-qty');
             setTimeout(() => (qtyInput || priceInput)?.focus(), 50);
             calcContoTotal();
@@ -8886,7 +8959,7 @@ A presto!`;
             const ivaGroups = {};
 
             rows.forEach(tr => {
-                const unitPrice = parseFloat(tr.querySelector('.r-price')?.value) || 0;
+                const unitPrice = _numIt(tr.querySelector('.r-price')?.value) || 0;
                 const qty = parseFloat(tr.querySelector('.r-qty')?.value) || 1;
                 const price = unitPrice * qty;
                 const ivaRate = _ivaRiga(tr);
@@ -8932,15 +9005,31 @@ A presto!`;
                 : `<h2 style="color:var(--success); margin:0;">SALDATO: ${totLordo.toFixed(2)} €</h2>`;
         }
 
+        // v237: pezzi del magazzino di un lavoro chiuso. j.mag_scalati = { codice: pezzi già scalati dal magazzino } e
+        // j.mag_conteggio = true (Firebase non salva un oggetto vuoto): a ogni chiusura si scala solo la differenza con il conto.
+        // Prima si scalava solo alla prima chiusura: riaprendo e richiudendo un lavoro i ricambi aggiunti non si scalavano e quelli tolti non tornavano.
+        function _pezziMagConto(conto) {
+            const p = {};
+            _listaJob(conto).forEach(c => { if (c.mag_codice) p[c.mag_codice] = (p[c.mag_codice] || 0) + (parseFloat(c.qty) || 1); });
+            return p;
+        }
+        // Lavori chiusi prima della v237: i pezzi scalati sono quelli del conto com'era salvato (da chiamare prima di cambiare il conto o di riaprire)
+        function _fissaMagScalati(j) {
+            if (!j || j.mag_conteggio || !j.data_chiusura) return;
+            const p = _pezziMagConto(j.conto);
+            if (Object.keys(p).length) j.mag_scalati = p; else delete j.mag_scalati;
+            j.mag_conteggio = true;
+        }
+
         function saveJobConConto(nuovoStato) {
             if (!_puoSalvare('db')) return;
             const j = db.find(x => String(x.id) === String(currentJobId));
             if(!j) return;
-            j.acconti = extractList('#conto-acconti-container .acc-row', '.c_acc_val', '.c_acc_date', true);
-            const isFirstClose = (nuovoStato === 'done' || nuovoStato === 'archived') && !j.data_chiusura;
+            j.acconti = _conservaDatiAcconti(j.acconti, extractList('#conto-acconti-container .acc-row', '.c_acc_val', '.c_acc_date', true));
+            _fissaMagScalati(j);
             j.conto = Array.from(document.querySelectorAll('#conto-rows tr.voce-row')).map(tr => ({
                 desc:       tr.querySelector('.r-desc')?.value  || '',
-                price:      parseFloat(tr.querySelector('.r-price')?.value) || 0,
+                price:      _numIt(tr.querySelector('.r-price')?.value) || 0,
                 qty:        parseFloat(tr.querySelector('.r-qty')?.value)   || 1,
                 iva:        _ivaRiga(tr),
                 mag_codice: tr.dataset.magCodice || '',
@@ -8954,17 +9043,23 @@ A presto!`;
                 if (!j.data_chiusura) j.data_chiusura = getOggiLocale();
                 autoRilevaTagliando(j);
             }
-            // Scala magazzino solo alla prima chiusura — scrittura atomica insieme a saveDB
+            // Magazzino a ogni chiusura (anche dopo aver riaperto il lavoro): si scala la differenza tra il conto e i pezzi già scalati
+            // (un ricambio aggiunto si scala, uno tolto torna in giacenza) — scrittura atomica insieme alla scheda
             const magUpdates = {};
-            if (isFirstClose) {
-                j.conto.forEach(item => {
-                    if (!item.mag_codice) return;
-                    const idx = inventarioMag.findIndex(i => i.codice === item.mag_codice);
-                    if (idx === -1) return;
-                    const nuovaGiacenza = Math.max(0, (inventarioMag[idx].giacenza || 0) - (item.qty || 1));
-                    inventarioMag[idx] = { ...inventarioMag[idx], giacenza: nuovaGiacenza };
-                    magUpdates['magazzino/' + item.mag_codice] = inventarioMag[idx];
+            if (nuovoStato === 'done' || nuovoStato === 'archived') {
+                const prima = j.mag_scalati || {}, ora = _pezziMagConto(j.conto), scalati = {};
+                new Set([...Object.keys(prima), ...Object.keys(ora)]).forEach(cod => {
+                    const gia = parseFloat(prima[cod]) || 0, serve = ora[cod] || 0;
+                    const idx = inventarioMag.findIndex(i => i.codice === cod);
+                    if (idx === -1) { if (gia) scalati[cod] = gia; return; }   // articolo non più in magazzino: niente da scalare
+                    if (Math.abs(serve - gia) > 1e-9) {
+                        inventarioMag[idx] = { ...inventarioMag[idx], giacenza: Math.max(0, (inventarioMag[idx].giacenza || 0) - (serve - gia)) };
+                        magUpdates['magazzino/' + cod] = inventarioMag[idx];
+                    }
+                    if (serve) scalati[cod] = serve;
                 });
+                if (Object.keys(scalati).length) j.mag_scalati = scalati; else delete j.mag_scalati;
+                j.mag_conteggio = true;
                 if (Object.keys(magUpdates).length > 0) renderSummaryMag();
             }
             // Unica operazione Firebase: job + magazzino insieme (atomica)
@@ -8983,7 +9078,7 @@ A presto!`;
             let totLordo = 0;
             const ivaGroups = {};
             rows.forEach(tr => {
-                const unitPrice  = parseFloat(tr.querySelector('.p-price')?.value) || 0;
+                const unitPrice  = _numIt(tr.querySelector('.p-price')?.value) || 0;
                 const qty        = parseFloat(tr.querySelector('.p-qty')?.value)   || 1;
                 const price      = unitPrice * qty;
                 const ivaRate    = parseFloat(tr.dataset.iva ?? 22) || 0;
@@ -9013,7 +9108,7 @@ A presto!`;
             if (tEl) tEl.textContent = `TOTALE: ${totLordo.toFixed(2)} \u20ac`;
         }
         function calcPrevTotal() { calcPrevTotale(); }
-        function savePreventivo(inviaWA = false, comeCommessa = false, doStampa = false) { const idF = $('p_id').value; const nowId = idF ? parseInt(idF) : genId(); const exI = db.findIndex(x=>String(x.id)===String(nowId)); const items = Array.from(document.querySelectorAll('#p-conto-rows tr.voce-row')).map(tr => ({ desc: tr.querySelector('.p-desc')?.value||'', price: (parseFloat(tr.querySelector('.p-price')?.value)||0)*(parseFloat(tr.querySelector('.p-qty')?.value)||1), iva: parseFloat(tr.dataset.iva??22)||0, qty: parseFloat(tr.querySelector('.p-qty')?.value)||1 })).filter(i => i.price > 0 || (i.desc||'').trim() !== ''); let _prevClientId = exI > -1 ? (db[exI].clientId || '') : ''; if (!_prevClientId) { const _tg = ($('p_targa').value||'').toUpperCase().trim(); if (_tg) { const _ex = db.find(j => j.targa === _tg && j.clientId); if (_ex) _prevClientId = _ex.clientId; } } if (!_prevClientId) _prevClientId = genClientId(); const _orig = exI > -1 ? db[exI] : null; const _storico = _editingStorico && _orig && _orig.stato !== 'preventivo'; const data = { id: nowId, data: _storico ? (_orig.data||getOggiLocale()) : getOggiLocale(), nome: $('p_nome').value.trim(), cognome: $('p_cognome').value.trim(), tel: $('p_tel').value.trim(), marca: $('p_marca').value.trim(), modello: $('p_modello').value.trim(), targa: $('p_targa').value.toUpperCase().trim(), km: $('p_km').value, anno: _annoValido($('p_anno') ? $('p_anno').value : '') || (_orig && _orig.anno) || _annoDiTarga($('p_targa').value, nowId), acconti: _orig ? (_orig.acconti||[]) : [], lavori_richiesti: _storico ? (_orig.lavori_richiesti||'Vedi voci preventivo') : 'Vedi voci preventivo', stato: _storico ? _orig.stato : (comeCommessa ? 'todo' : 'preventivo'), era_preventivo: true, data_accettazione: _storico ? (_orig.data_accettazione||null) : (comeCommessa ? getOggiLocale() : null), conto: items, totale_lordo: items.reduce((a,b)=>a+b.price,0), clientId: _prevClientId, assicurativo: !!($('p_assic') && $('p_assic').checked), perito_id: ($('p_assic') && $('p_assic').checked && $('p_perito').value !== '__nuovo') ? ($('p_perito').value || '') : '', n_sinistro: ($('p_assic') && $('p_assic').checked) ? ($('p_sinistro').value || '').trim() : '', inviato_perito: (_orig && _orig.inviato_perito) || null }; if(!data.cognome) return mostraErrore("Cognome obbligatorio!"); if(inviaWA && (!data.tel || data.tel.trim() === '')) return mostraErrore("Devi inserire il Telefono del cliente per poter inviare il messaggio WhatsApp!"); exI > -1 ? db[exI] = data : db.push(data); if (comeCommessa && !_storico && agendaDB.findIndex(a=>String(a.jobId)===String(nowId))===-1) { agendaDB.push({ id: genId(), tipo: 'officina', jobId: nowId, data: data.data, ora: '09:00', cliente: `${data.cognome} ${data.nome}`.trim(), moto: `${data.marca} ${data.modello} - ${data.targa}`.trim(), tel: data.tel, note: data.lavori_richiesti, raw_nome: data.nome, raw_cognome: data.cognome, raw_marca: data.marca, raw_modello: data.modello, raw_targa: data.targa }); } sincronizzaAnagrafica(data.targa, data.nome, data.cognome, data.tel, data.marca, data.modello); comeCommessa ? saveDBAgenda() : saveDB(); isEditing = false; _editingStorico = false; if(inviaWA) sendWhatsAppPreventivo(nowId); if(doStampa) { printPreventivo(nowId); return; } if(comeCommessa && !_storico) switchView('board'); else switchView('preventivi'); }
+        function savePreventivo(inviaWA = false, comeCommessa = false, doStampa = false) { const idF = $('p_id').value; const nowId = idF ? parseInt(idF) : genId(); const exI = db.findIndex(x=>String(x.id)===String(nowId)); const items = Array.from(document.querySelectorAll('#p-conto-rows tr.voce-row')).map(tr => ({ desc: tr.querySelector('.p-desc')?.value||'', price: (_numIt(tr.querySelector('.p-price')?.value)||0)*(parseFloat(tr.querySelector('.p-qty')?.value)||1), iva: parseFloat(tr.dataset.iva??22)||0, qty: parseFloat(tr.querySelector('.p-qty')?.value)||1 })).filter(i => i.price > 0 || (i.desc||'').trim() !== ''); let _prevClientId = exI > -1 ? (db[exI].clientId || '') : ''; if (!_prevClientId) { const _tg = ($('p_targa').value||'').toUpperCase().trim(); if (_tg) { const _ex = db.find(j => j.targa === _tg && j.clientId); if (_ex) _prevClientId = _ex.clientId; } } if (!_prevClientId) _prevClientId = genClientId(); const _orig = exI > -1 ? db[exI] : null; const _storico = _editingStorico && _orig && _orig.stato !== 'preventivo'; const data = { id: nowId, data: _storico ? (_orig.data||getOggiLocale()) : getOggiLocale(), nome: $('p_nome').value.trim(), cognome: $('p_cognome').value.trim(), tel: $('p_tel').value.trim(), marca: $('p_marca').value.trim(), modello: $('p_modello').value.trim(), targa: $('p_targa').value.toUpperCase().trim(), km: _kmTesto($('p_km').value), anno: _annoValido($('p_anno') ? $('p_anno').value : '') || (_orig && _orig.anno) || _annoDiTarga($('p_targa').value, nowId), acconti: _orig ? (_orig.acconti||[]) : [], lavori_richiesti: _storico ? (_orig.lavori_richiesti||'Vedi voci preventivo') : 'Vedi voci preventivo', stato: _storico ? _orig.stato : (comeCommessa ? 'todo' : 'preventivo'), era_preventivo: true, data_accettazione: _storico ? (_orig.data_accettazione||null) : (comeCommessa ? getOggiLocale() : null), conto: items, totale_lordo: items.reduce((a,b)=>a+b.price,0), clientId: _prevClientId, assicurativo: !!($('p_assic') && $('p_assic').checked), perito_id: ($('p_assic') && $('p_assic').checked && $('p_perito').value !== '__nuovo') ? ($('p_perito').value || '') : '', n_sinistro: ($('p_assic') && $('p_assic').checked) ? ($('p_sinistro').value || '').trim() : '', inviato_perito: (_orig && _orig.inviato_perito) || null }; if(!data.cognome) return mostraErrore("Cognome obbligatorio!"); if(inviaWA && (!data.tel || data.tel.trim() === '')) return mostraErrore("Devi inserire il Telefono del cliente per poter inviare il messaggio WhatsApp!"); exI > -1 ? db[exI] = data : db.push(data); if (comeCommessa && !_storico && agendaDB.findIndex(a=>String(a.jobId)===String(nowId))===-1) { agendaDB.push({ id: genId(), tipo: 'officina', jobId: nowId, data: data.data, ora: '09:00', cliente: `${data.cognome} ${data.nome}`.trim(), moto: `${data.marca} ${data.modello} - ${data.targa}`.trim(), tel: data.tel, note: data.lavori_richiesti, raw_nome: data.nome, raw_cognome: data.cognome, raw_marca: data.marca, raw_modello: data.modello, raw_targa: data.targa }); } sincronizzaAnagrafica(data.targa, data.nome, data.cognome, data.tel, data.marca, data.modello); comeCommessa ? saveDBAgenda() : saveDB(); isEditing = false; _editingStorico = false; if(inviaWA) sendWhatsAppPreventivo(nowId); if(doStampa) { printPreventivo(nowId); return; } if(comeCommessa && !_storico) switchView('board'); else switchView('preventivi'); }
         function archiviaPreventivo(id) {
             if (!confirm('Archiviare questo preventivo nello storico senza convertirlo in commessa?')) return;
             const i = db.findIndex(j => String(j.id) === String(id));
@@ -9470,7 +9565,7 @@ A presto!`;
                     const tagData = taggliandiDB[v.targa] || {};
                     const _eCI = safeEncode(clientId);
                     const _eT  = safeEncode(v.targa);
-                    vContainer.innerHTML += `<div class="section-dark mb-15 vehicle-edit-row" style="border-left: 3px solid var(--info); padding: 10px;"><input type="hidden" class="edit_v_old_targa" value="${safeEncode(v.targa)}"><label>Targa Veicolo</label><input class="edit_v_targa" placeholder="Targa" value="${(v.targa||'').replace(/"/g, '&quot;')}" style="margin-bottom:10px;"><div class="flex-row"><div style="flex:1"><label>Marca</label><input class="edit_v_marca" autocomplete="off" placeholder="Marca" value="${(v.marca||'').replace(/"/g, '&quot;')}" style="margin-bottom:0;"></div><div style="flex:1"><label>Modello</label><input class="edit_v_modello" autocomplete="off" placeholder="Modello" value="${(v.modello||'').replace(/"/g, '&quot;')}" style="margin-bottom:0;"></div><div style="flex:0 0 100px"><label>Anno</label><input class="edit_v_anno" type="number" inputmode="numeric" min="1950" max="2100" step="1" placeholder="Anno" value="${htmlEsc(_annoDiTarga(v.targa))}" style="margin-bottom:0;"></div></div><div style="margin-top:10px; padding-top:10px; border-top:1px dashed #334155;"><label style="color:#fb923c;">🔧 Prossimo Tagliando</label><div class="flex-row"><div style="flex:1"><label style="font-size:0.7rem;">Data scadenza</label><input type="date" class="edit_v_tagliando_data" value="${tagData.data||''}" style="margin-bottom:0;"></div><div style="flex:1"><label style="font-size:0.7rem;">KM scadenza (opz.)</label><input type="number" class="edit_v_tagliando_km" placeholder="es. 15000" value="${tagData.km||''}" style="margin-bottom:0;"></div><div style="flex:1.5"><label style="font-size:0.7rem;">Note (es. tipo olio)</label><input type="text" class="edit_v_tagliando_note" placeholder="es. Olio 10W40, filtri..." value="${(tagData.note||'').replace(/"/g,'&quot;')}" style="margin-bottom:0; text-transform:uppercase;"></div></div></div><div style="display:flex; gap:6px; margin-top:10px; padding-top:8px; border-top:1px dashed #334155;"><button type="button" onclick="scollegaVeicoloCliente('${_eCI}','${_eT}')" style="flex:1; background:rgba(99,102,241,0.12); color:#a78bfa; border:1px solid rgba(99,102,241,0.3); border-radius:8px; padding:7px 4px; font-size:0.75rem; cursor:pointer;">🔀 Separa in nuovo cliente</button><button type="button" onclick="eliminaVeicoloCliente('${_eCI}','${_eT}')" style="flex:1; background:rgba(239,68,68,0.1); color:#f87171; border:1px solid rgba(239,68,68,0.28); border-radius:8px; padding:7px 4px; font-size:0.75rem; cursor:pointer;">🗑️ Elimina veicolo</button></div></div>`;
+                    vContainer.innerHTML += `<div class="section-dark mb-15 vehicle-edit-row" style="border-left: 3px solid var(--info); padding: 10px;"><input type="hidden" class="edit_v_old_targa" value="${safeEncode(v.targa)}"><label>Targa Veicolo</label><input class="edit_v_targa" placeholder="Targa" value="${(v.targa||'').replace(/"/g, '&quot;')}" style="margin-bottom:10px;"><div class="flex-row"><div style="flex:1"><label>Marca</label><input class="edit_v_marca" autocomplete="off" placeholder="Marca" value="${(v.marca||'').replace(/"/g, '&quot;')}" style="margin-bottom:0;"></div><div style="flex:1"><label>Modello</label><input class="edit_v_modello" autocomplete="off" placeholder="Modello" value="${(v.modello||'').replace(/"/g, '&quot;')}" style="margin-bottom:0;"></div><div style="flex:0 0 100px"><label>Anno</label><input class="edit_v_anno" type="number" inputmode="numeric" min="1950" max="2100" step="1" placeholder="Anno" value="${htmlEsc(_annoDiTarga(v.targa))}" style="margin-bottom:0;"></div></div><div style="margin-top:10px; padding-top:10px; border-top:1px dashed #334155;"><label style="color:#fb923c;">🔧 Prossimo Tagliando</label><div class="flex-row"><div style="flex:1"><label style="font-size:0.7rem;">Data scadenza</label><input type="date" class="edit_v_tagliando_data" value="${tagData.data||''}" style="margin-bottom:0;"></div><div style="flex:1"><label style="font-size:0.7rem;">KM scadenza (opz.)</label><input type="text" inputmode="numeric" autocomplete="off" class="edit_v_tagliando_km" placeholder="es. 15000" value="${tagData.km||''}" style="margin-bottom:0;"></div><div style="flex:1.5"><label style="font-size:0.7rem;">Note (es. tipo olio)</label><input type="text" class="edit_v_tagliando_note" placeholder="es. Olio 10W40, filtri..." value="${(tagData.note||'').replace(/"/g,'&quot;')}" style="margin-bottom:0; text-transform:uppercase;"></div></div></div><div style="display:flex; gap:6px; margin-top:10px; padding-top:8px; border-top:1px dashed #334155;"><button type="button" onclick="scollegaVeicoloCliente('${_eCI}','${_eT}')" style="flex:1; background:rgba(99,102,241,0.12); color:#a78bfa; border:1px solid rgba(99,102,241,0.3); border-radius:8px; padding:7px 4px; font-size:0.75rem; cursor:pointer;">🔀 Separa in nuovo cliente</button><button type="button" onclick="eliminaVeicoloCliente('${_eCI}','${_eT}')" style="flex:1; background:rgba(239,68,68,0.1); color:#f87171; border:1px solid rgba(239,68,68,0.28); border-radius:8px; padding:7px 4px; font-size:0.75rem; cursor:pointer;">🗑️ Elimina veicolo</button></div></div>`;
                 });
                 if (Object.keys(vehiclesMap).length === 0) vContainer.innerHTML += `<p style="color:var(--muted); font-size:0.8rem; font-style:italic;">Nessun veicolo registrato per questo cliente.</p>`;
             }
@@ -9517,7 +9612,7 @@ A presto!`;
                 });
                 const tagData = {
                     data:  row.querySelector('.edit_v_tagliando_data').value || '',
-                    km:    row.querySelector('.edit_v_tagliando_km').value || '',
+                    km:    _kmTesto(row.querySelector('.edit_v_tagliando_km').value),
                     note:  row.querySelector('.edit_v_tagliando_note').value.trim() || ''
                 };
                 const oldT = safeDecode(row.querySelector('.edit_v_old_targa').value).toUpperCase().trim();
@@ -9678,6 +9773,8 @@ A presto!`;
         function _codiceLeggibile(c) { return 'MGM-' + (String(c || '').match(/.{1,4}/g) || []).join('-'); }
         function _targaParziale(t) { const k = chiaveTarga(t); return k.length <= 5 ? k : k.slice(0, 3) + '•'.repeat(k.length - 5) + k.slice(-2); }
         function _kmNum(v) { const n = parseInt(String(v == null ? '' : v).replace(/\D/g, ''), 10); return n > 0 ? n : null; }
+        // v237: km scritti nelle caselle (anche "15.000") → solo cifre, come testo; vuoto se non ci sono
+        function _kmTesto(v) { const n = _kmNum(v); return n ? String(n) : ''; }
         function _datiPassaporto(key) {
             const dataDi = j => String(j.data_chiusura || j.data || '');
             const dellaMoto = db.filter(j => j && chiaveTarga(j.targa) === key && j.stato !== 'preventivo');
@@ -9928,9 +10025,9 @@ A presto!`;
         function _kmFuoriOrdine(j, km) {
             const k = chiaveTarga(j.targa);
             if (!k) return '';
-            const altri = db.filter(x => String(x.id) !== String(j.id) && chiaveTarga(x.targa) === k && parseInt(x.km, 10) > 0);
-            const prima = altri.filter(x => String(x.data || '') < String(j.data || '') && parseInt(x.km, 10) > km);
-            const dopo = altri.filter(x => String(x.data || '') > String(j.data || '') && parseInt(x.km, 10) < km);
+            const altri = db.filter(x => String(x.id) !== String(j.id) && chiaveTarga(x.targa) === k && _kmNum(x.km) > 0);
+            const prima = altri.filter(x => String(x.data || '') < String(j.data || '') && _kmNum(x.km) > km);
+            const dopo = altri.filter(x => String(x.data || '') > String(j.data || '') && _kmNum(x.km) < km);
             if (prima.length) return `Il ${formattaData(prima[0].data)} la moto aveva già ${prima[0].km} km.`;
             if (dopo.length) return `Il ${formattaData(dopo[0].data)} la moto aveva solo ${dopo[0].km} km.`;
             return '';
@@ -10122,6 +10219,7 @@ A presto!`;
             if(confirm("Vuoi riaprire questo lavoro e rimetterlo in 'Appuntamenti Oggi'?")) {
                 if(typeof saveSnapshot === 'function') saveSnapshot(); 
                 const oggi = getOggiLocale();
+                _fissaMagScalati(j);   // v237: riaprendo, si ricorda cosa è già stato scalato dal magazzino
                 j.stato = 'todo';
                 j.data = oggi;
                 
@@ -10167,7 +10265,10 @@ A presto!`;
             const j = db.find(x => String(x.id) === String(id)); if(!j) return;
             $('es-header-info').innerHTML = `Cliente: <span style="color:white">${htmlEsc((j.cognome||'').toUpperCase())} ${htmlEsc(j.nome||'')}</span> | Targa: <span class="targa-badge">${htmlEsc(j.targa)}</span> | Data: <span style="color:white">${formattaData(j.data)}</span>`;
             $('es-acconti-container').innerHTML=''; (j.acconti||[]).forEach(a=>addAcconto('es-acconti-container','es_acc_val','es_acc_date',calcEditStoricoTotal,a.val,a.date));
-            $('es-conto-rows').innerHTML=''; (j.conto||[]).forEach(c=>addVoce('es-conto-rows','es-desc','es-price',calcEditStoricoTotal,((parseFloat(c.qty)||1) > 1 ? c.desc + ' ×' + parseFloat(c.qty) : c.desc),Number(_totaleRiga(j, c).toFixed(2)))); if(!j.conto||j.conto.length===0) addVoce('es-conto-rows','es-desc','es-price',calcEditStoricoTotal);
+            $('es-conto-rows').innerHTML=''; _esConto0 = JSON.parse(JSON.stringify(_listaJob(j.conto)));
+            // v237: ogni riga ricorda la voce da cui viene (data-k) e come è stata mostrata (data-d0, data-t0)
+            _esConto0.forEach((c, k) => { const q = parseFloat(c.qty) || 1, d = q > 1 ? (c.desc || '') + ' ×' + q : (c.desc || ''), t = Number(_totaleRiga(j, c).toFixed(2)); addVoce('es-conto-rows','es-desc','es-price',calcEditStoricoTotal,d,t); const tr = $('es-conto-rows').lastElementChild; if (tr) Object.assign(tr.dataset, { k: String(k), d0: d, t0: String(t) }); });
+            if(!_esConto0.length) addVoce('es-conto-rows','es-desc','es-price',calcEditStoricoTotal);
             calcEditStoricoTotal(); $('modal-edit-storico').classList.remove('hidden');
         }
 
@@ -10180,15 +10281,22 @@ A presto!`;
 
         function saveEditStorico() {
             const j = db.find(x => String(x.id) === String(currentEditStoricoId)); if(!j) return;
-            const oldConto = j.conto || [];
-            j.acconti = extractList('#es-acconti-container .acc-row', '.es_acc_val', '.es_acc_date', true); 
-            const newConto = extractList('#es-conto-rows tr', '.es-desc', '.es-price', false);
-            // Preserva il campo .iva dall'originale se la descrizione combacia
-            j.conto = newConto.map((c, i) => {
-                const orig = oldConto[i];
-                return { desc: c.desc, price: c.price, qty: 1, iva: (orig && orig.iva !== undefined) ? orig.iva : 22 };
+            j.acconti = _conservaDatiAcconti(j.acconti, extractList('#es-acconti-container .acc-row', '.es_acc_val', '.es_acc_date', true));
+            _fissaMagScalati(j);
+            // v237: le voci non toccate restano com'erano; quelle corrette tengono IVA, codice del magazzino e ordine del ricambio
+            // (prima ogni voce perdeva mag_codice/ordine_id e la quantità, e l'IVA veniva presa per posizione: cancellando una riga in mezzo scalava)
+            const conto = [];
+            Array.from($$('#es-conto-rows tr')).forEach(tr => {
+                const desc = tr.querySelector('.es-desc')?.value || '', tot = _numIt(tr.querySelector('.es-price')?.value);
+                if (!desc.trim() && !(tot > 0)) return;
+                const orig = tr.dataset.k !== undefined ? _esConto0[+tr.dataset.k] : null;
+                if (!orig) { conto.push({ desc, price: tot, qty: 1, iva: 22 }); return; }
+                if (desc === tr.dataset.d0 && Math.abs(tot - (parseFloat(tr.dataset.t0) || 0)) < 0.005) { conto.push(orig); return; }
+                const q0 = parseFloat(orig.qty) || 1, coda = ' ×' + q0, tieneQta = q0 > 1 && desc.endsWith(coda), qty = tieneQta ? q0 : 1;
+                conto.push({ ...orig, desc: tieneQta ? desc.slice(0, -coda.length) : desc, qty, price: (j.stato === 'preventivo' || qty === 1) ? tot : Math.round(tot / qty * 10000) / 10000 });
             });
-            j.totale_lordo = j.conto.reduce((a,b)=>a+b.price, 0);
+            j.conto = conto;
+            j.totale_lordo = j.conto.reduce((a, c) => a + _totaleRiga(j, c), 0);
             saveDB(); closeModal('modal-edit-storico'); 
             if(currentView === 'archivio') setTimeout(refreshArchive, 300);
         }
@@ -10884,7 +10992,7 @@ A presto!`;
             if (!j) return;
             const voci = Array.from(document.querySelectorAll('#conto-rows tr.voce-row')).map(tr => ({
                 desc: tr.querySelector('.r-desc')?.value || '',
-                price: parseFloat(tr.querySelector('.r-price')?.value) || 0,
+                price: _numIt(tr.querySelector('.r-price')?.value) || 0,
                 qty: parseFloat(tr.querySelector('.r-qty')?.value) || 1
             })).filter(i => i.price > 0 || i.desc.trim() !== '');
             _stampaInArea(_htmlPreconto(j, voci, extractList('#conto-acconti-container .acc-row', '.c_acc_val', '.c_acc_date', true)));
@@ -11031,7 +11139,7 @@ A presto!`;
             if (!cat) { $('mag-new-categoria').value = m.categoria; _aggiornaCampiAbbForm(); }
             const metti = (id, v) => { const e = $(id); if (e && !e.value && v) e.value = v; };
             metti('mag-new-nome', m.nome); metti('mag-new-marca', m.marca);
-            metti('mag-new-prezzo', m.prezzo); metti('mag-new-prezzo-pubblico', m.prezzo_pubblico);
+            metti('mag-new-prezzo', _vIt(m.prezzo || '')); metti('mag-new-prezzo-pubblico', _vIt(m.prezzo_pubblico || ''));
             _controllaDoppioneMag();
         }
         function _skuTaglia(t) { return String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
@@ -11112,7 +11220,7 @@ A presto!`;
             if (form) form.onsubmit = async function(e) {
                 e.preventDefault();
                 const cod = $('mag-new-codice').value.toUpperCase().trim();
-                const art = { codice: cod, nome: $('mag-new-nome').value.toUpperCase().trim(), marca: $('mag-new-marca').value.toUpperCase().trim(), categoria: $('mag-new-categoria').value, giacenza: parseInt($('mag-new-giacenza').value)||0, prezzo: parseFloat($('mag-new-prezzo').value)||0, prezzo_pubblico: parseFloat($('mag-new-prezzo-pubblico').value)||0 };
+                const art = { codice: cod, nome: $('mag-new-nome').value.toUpperCase().trim(), marca: $('mag-new-marca').value.toUpperCase().trim(), categoria: $('mag-new-categoria').value, giacenza: parseInt($('mag-new-giacenza').value)||0, prezzo: _numIt($('mag-new-prezzo').value), prezzo_pubblico: _numIt($('mag-new-prezzo-pubblico').value) };
                 const abb = isMagAbb(art);
                 if (abb) {
                     art.taglia = $('mag-new-taglia').value.toUpperCase().trim(); art.colore = $('mag-new-colore').value.toUpperCase().trim();
@@ -11268,7 +11376,7 @@ A presto!`;
             $('lo-marca').value    = item.marca || '';
             $('lo-categoria').value= item.categoria || '';
             $('lo-giacenza').value = item.giacenza || 1;
-            $('lo-prezzo').value   = item.prezzo || 0;
+            $('lo-prezzo').value   = _vIt(item.prezzo || 0);
             $('lo-taglia').value   = item.taglia || '';
             $('lo-colore').value   = item.colore || '';
             _aggiornaCampiAbbLo();
@@ -11309,7 +11417,7 @@ A presto!`;
                             marca:    $('lo-marca').value.toUpperCase().trim(),
                             categoria:$('lo-categoria').value,
                             giacenza: parseInt($('lo-giacenza').value) || 1,
-                            prezzo:   parseFloat($('lo-prezzo').value) || 0
+                            prezzo:   _numIt($('lo-prezzo').value)
                         });
                     }
                     cancelEditLo();
@@ -11321,7 +11429,7 @@ A presto!`;
                         marca:    $('lo-marca').value.toUpperCase().trim(),
                         categoria:$('lo-categoria').value,
                         giacenza: parseInt($('lo-giacenza').value) || 1,
-                        prezzo:   parseFloat($('lo-prezzo').value) || 0
+                        prezzo:   _numIt($('lo-prezzo').value)
                     }));
                     form.reset();
                     $('lo-giacenza').value = 1;
@@ -11686,7 +11794,7 @@ A presto!`;
             if (!m) return;
             const metti = (id, v) => { const e = $(id); if (e && !e.value && v) e.value = v; };
             metti('oa-nome', m.nome); metti('oa-marca', m.marca);
-            metti('oa-prezzo', m.prezzo); metti('oa-prezzo-pubblico', m.prezzo_pubblico);
+            metti('oa-prezzo', _vIt(m.prezzo || '')); metti('oa-prezzo-pubblico', _vIt(m.prezzo_pubblico || ''));
             if (MAG_CAT_ABB.includes(m.categoria)) $('oa-categoria').value = m.categoria;
         }
         function aggiungiRigheOrdineAbb() {
@@ -11697,7 +11805,7 @@ A presto!`;
             const q = _quantitaGrigliaAbb();
             if (!q.length) { mostraErrore('Scrivi quanti pezzi per almeno una taglia'); return false; }
             const base = { sku, nome, marca: _up($('oa-marca').value), categoria: $('oa-categoria').value, colore: _up($('oa-colore').value),
-                prezzo: parseFloat($('oa-prezzo').value) || 0, prezzo_pubblico: parseFloat($('oa-prezzo-pubblico').value) || 0 };
+                prezzo: _numIt($('oa-prezzo').value), prezzo_pubblico: _numIt($('oa-prezzo-pubblico').value) };
             q.forEach(([taglia, qta]) => {
                 const ex = _oaEdit.righe.find(r => !r.arrivata && _up(r.sku) === sku && _up(r.colore) === base.colore && _up(r.taglia) === taglia);
                 if (ex) Object.assign(ex, base, { qta: (parseInt(ex.qta) || 0) + qta });
@@ -11758,8 +11866,8 @@ A presto!`;
             if ($('oa-nome')) $('oa-nome').value = ref.nome || '';
             if ($('oa-marca')) $('oa-marca').value = ref.marca || '';
             if ($('oa-colore')) $('oa-colore').value = ref.colore || '';
-            if ($('oa-prezzo')) $('oa-prezzo').value = ref.prezzo || '';
-            if ($('oa-prezzo-pubblico')) $('oa-prezzo-pubblico').value = ref.prezzo_pubblico || '';
+            if ($('oa-prezzo')) $('oa-prezzo').value = _vIt(ref.prezzo || '');
+            if ($('oa-prezzo-pubblico')) $('oa-prezzo-pubblico').value = _vIt(ref.prezzo_pubblico || '');
             if (ref.categoria && $('oa-categoria')) $('oa-categoria').value = ref.categoria;
             // Rimuovi le righe non arrivate dal gruppo
             _oaEdit.righe = _oaEdit.righe.filter(r => r.arrivata || !(_up(r.sku) === _up(sku) && _up(r.colore) === _up(colore)));
@@ -12038,16 +12146,16 @@ A presto!`;
                             </div>
                         </td>
                         <td style="padding:8px 12px; text-align:right;">
-                            <input type="number" step="0.01" min="0" value="${(item.prezzo||0).toFixed(2)}"
+                            <input type="text" inputmode="decimal" autocomplete="off" value="${_vIt((item.prezzo||0).toFixed(2))}"
                                 style="width:80px; text-align:right; background:transparent; border:none; color:#1e293b; font-size:0.9rem; font-weight:600; padding:4px 6px; border-radius:6px; transition:all 0.15s;"
-                                onfocus="this.style.background='#f8fafc'; this.style.outline='2px solid var(--info)'; if(parseFloat(this.value)===0)this.value=''; this.select();"
-                                onblur="this.style.background='transparent'; this.style.outline='none'; if(this.value===''||isNaN(parseFloat(this.value)))this.value='0.00'; modificaArticoloMag('${cod}','prezzo',this.value)">
+                                onfocus="this.style.background='#f8fafc'; this.style.outline='2px solid var(--info)'; if(_numIt(this.value)===0)this.value=''; this.select();"
+                                onblur="this.style.background='transparent'; this.style.outline='none'; if(this.value.trim()==='')this.value='0,00'; modificaArticoloMag('${cod}','prezzo',this.value)">
                         </td>
                         <td style="padding:8px 12px; text-align:right;">
-                            <input type="number" step="0.01" min="0" value="${(item.prezzo_pubblico||0).toFixed(2)}"
+                            <input type="text" inputmode="decimal" autocomplete="off" value="${_vIt((item.prezzo_pubblico||0).toFixed(2))}"
                                 style="width:80px; text-align:right; background:transparent; border:none; color:#1e293b; font-size:0.9rem; font-weight:600; padding:4px 6px; border-radius:6px; transition:all 0.15s;"
-                                onfocus="this.style.background='#f8fafc'; this.style.outline='2px solid var(--info)'; if(parseFloat(this.value)===0)this.value=''; this.select();"
-                                onblur="this.style.background='transparent'; this.style.outline='none'; if(this.value===''||isNaN(parseFloat(this.value)))this.value='0.00'; modificaArticoloMag('${cod}','prezzo_pubblico',this.value)">
+                                onfocus="this.style.background='#f8fafc'; this.style.outline='2px solid var(--info)'; if(_numIt(this.value)===0)this.value=''; this.select();"
+                                onblur="this.style.background='transparent'; this.style.outline='none'; if(this.value.trim()==='')this.value='0,00'; modificaArticoloMag('${cod}','prezzo_pubblico',this.value)">
                         </td>
                         <td style="padding:8px 12px; text-align:right;">
                             <div style="font-weight:800; color:#1e293b;">€ ${totN.toLocaleString('it-IT',{ minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
@@ -12116,7 +12224,7 @@ A presto!`;
             const idx = inventarioMag.findIndex(i => i.codice === codice);
             if (idx === -1) return;
             let v = valore;
-            if (campo==='prezzo' || campo==='prezzo_pubblico') v = Math.max(0, parseFloat(valore)||0);
+            if (campo==='prezzo' || campo==='prezzo_pubblico') v = Math.max(0, typeof valore === 'number' ? valore : _numIt(valore));
             else if (campo==='giacenza') v = Math.max(0, parseInt(valore)||0);
             else if (campo==='min_stock') v = Math.max(1, parseInt(valore)||1);
             else if (typeof v==='string') v = v.toUpperCase().trim();
@@ -12494,7 +12602,7 @@ A presto!`;
             const targa = $('mt_targa').value;
             if (!targa) return;
             const data  = $('mt_data').value;
-            const km    = $('mt_km').value;
+            const km    = _kmTesto($('mt_km').value);
             const note  = $('mt_note').value.trim();
             if (data || km || note) {
                 const prima = taggliandiDB[targa] || {};
@@ -12888,7 +12996,7 @@ A presto!`;
             <input type="date" id="mt_data" style="border-color:#fb923c; margin-bottom:15px;">
 
             <label>🏁 KM scadenza (opzionale)</label>
-            <input type="number" id="mt_km" placeholder="es. 15000" style="margin-bottom:15px;">
+            <input type="text" inputmode="numeric" autocomplete="off" id="mt_km" placeholder="es. 15000" style="margin-bottom:15px;">
 
             <label>📝 Note (es. tipo olio)</label>
             <input type="text" id="mt_note" placeholder="es. Olio 10W40, filtro aria..." style="margin-bottom:20px;">
@@ -13000,10 +13108,10 @@ if ('serviceWorker' in navigator) {
                 marca:     marca.toUpperCase(),
                 modello:   ($('usata-modello').value||'').trim().toUpperCase(),
                 anno:      parseInt($('usata-anno').value)  || null,
-                km:        parseInt($('usata-km').value)    || null,
+                km:        _kmNum($('usata-km').value) || null,
                 targa:     ($('usata-targa').value||'').trim().toUpperCase(),
                 colore:    ($('usata-colore').value||'').trim(),
-                prezzo:    parseFloat($('usata-prezzo').value) || null,
+                prezzo:    _numIt($('usata-prezzo').value) || null,
                 stato:     existing ? existing.stato : 'disponibile',
                 cognome:   cognome.toUpperCase(),
                 nome:      ($('usata-nome').value||'').trim(),
@@ -13038,7 +13146,7 @@ if ('serviceWorker' in navigator) {
             $('usata-km').value       = m.km||'';
             $('usata-targa').value    = m.targa||'';
             $('usata-colore').value   = m.colore||'';
-            $('usata-prezzo').value   = m.prezzo||'';
+            $('usata-prezzo').value   = _vIt(m.prezzo||'');
             $('usata-note').value     = m.note||'';
             $('usata-search-cliente').value = '';
             _usataFoto = m.foto ? (Array.isArray(m.foto) ? [...m.foto] : Object.values(m.foto)) : [];
@@ -13503,7 +13611,7 @@ if ('serviceWorker' in navigator) {
             $('scad-form-wrap').style.display = 'block';
             $('scad-edit-id').value = id;
             $('scad-desc').value = s.desc || ''; $('scad-cat').value = s.categoria || 'F24';
-            $('scad-importo').value = s.importo || ''; $('scad-data').value = s.scadenza || '';
+            $('scad-importo').value = _vIt(s.importo || ''); $('scad-data').value = s.scadenza || '';
             $('scad-note').value = s.note || ''; $('scad-ricorrenza').value = s.ricorrenza || 'una-tantum';
             $('scad-form-title').textContent = 'Modifica Scadenza';
             $('scad-form-wrap').scrollIntoView({ behavior:'smooth' });
@@ -13519,7 +13627,7 @@ if ('serviceWorker' in navigator) {
                 id: editId || genId(),
                 desc: desc.toUpperCase(),
                 categoria: $('scad-cat').value,
-                importo: parseFloat($('scad-importo').value) || 0,
+                importo: _numIt($('scad-importo').value),
                 scadenza: scad,
                 note: $('scad-note').value.trim(),
                 ricorrenza: $('scad-ricorrenza').value,
