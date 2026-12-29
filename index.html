@@ -2210,6 +2210,7 @@
                     <h3 style="color:var(--info);" class="mb-15">Acconti Ricevuti</h3>
                     <div id="conto-acconti-container"></div>
                     <button class="btn btn-outline-info mt-15" onclick="addAcconto('conto-acconti-container', 'c_acc_val', 'c_acc_date', calcContoTotal, '', '', true)">+ Acconto</button>
+                    <button type="button" class="btn conto-ricevuta" onclick="ricevutaAccontiConto()" title="Un solo messaggio con tutti gli acconti salvati e il totale" style="margin-top:8px; background:var(--whatsapp); color:white;">📲 Manda la ricevuta degli acconti</button>
                 </div>
                 <div class="section-dark" style="border-top:3px solid #f59e0b;">
                     <h3 style="color:#f59e0b;" class="mb-15">Riepilogo IVA</h3>
@@ -4737,7 +4738,7 @@
         }
         function sincronizzaAnagrafica(targa, nome, cognome, tel, marca, modello, clientId) { if (!targa || String(targa).trim() === '') return; targa = String(targa).toUpperCase().trim(); const ex = db.filter(j => j.targa === targa); if (ex.length > 0) { db.forEach(j => { if (j.targa === targa) { if(nome) j.nome = nome; if(cognome) j.cognome = cognome; if(tel) j.tel = tel; if(marca) j.marca = marca; if(modello) j.modello = modello; if(clientId && !j.clientId) j.clientId = clientId; } }); } else { db.push({ id: genId(), data: getOggiLocale(), nome: nome || '', cognome: cognome || '', tel: tel || '', marca: marca || '', modello: modello || '', targa: targa, km: '', acconti: [], lavori_richiesti: 'Inserimento rapido', stato: 'archived', conto: [], totale_lordo: 0, clientId: clientId || genClientId() }); } }
 
-        function addAcconto(cId, vCls, dCls, calcFn = null, val = '', date = '', aF = false) { const div = document.createElement('div'); div.className = `flex-row mb-15 acc-row`; div.innerHTML = `<input type="text" inputmode="decimal" class="${vCls}" value="${val === '' || val == null ? '' : String(val).replace('.', ',')}" style="flex:1; margin:0;" placeholder="Importo €" ${calcFn?`oninput="${calcFn.name}()"`:''}> <input type="date" class="${dCls}" value="${date || getOggiLocale()}" style="flex:1; margin:0;"> ${cId === 'conto-acconti-container' ? `<button type="button" tabindex="-1" class="acc-ric-conto" title="Manda la ricevuta di questo acconto su WhatsApp" onclick="ricevutaAccontoConto(this)" style="background:var(--whatsapp); border:none; color:white; border-radius:6px; cursor:pointer; padding:0 8px; font-size:1rem; flex:0 0 auto;">📲</button>` : ''} <button tabindex="-1" onclick="this.parentElement.remove(); ${calcFn?calcFn.name+'()':''}" style="background:none; border:none; color:var(--accent); cursor:pointer; font-weight:bold; padding:0 5px; font-size:1.1rem;">×</button>`; const c = $(cId); if (c) c.appendChild(div); if (aF) setTimeout(() => { div.querySelector(`.${vCls}`).focus(); }, 10); }
+        function addAcconto(cId, vCls, dCls, calcFn = null, val = '', date = '', aF = false) { const div = document.createElement('div'); div.className = `flex-row mb-15 acc-row`; div.innerHTML = `<input type="text" inputmode="decimal" class="${vCls}" value="${val === '' || val == null ? '' : String(val).replace('.', ',')}" style="flex:1; margin:0;" placeholder="Importo €" ${calcFn?`oninput="${calcFn.name}()"`:''}> <input type="date" class="${dCls}" value="${date || getOggiLocale()}" style="flex:1; margin:0;"> <button tabindex="-1" onclick="this.parentElement.remove(); ${calcFn?calcFn.name+'()':''}" style="background:none; border:none; color:var(--accent); cursor:pointer; font-weight:bold; padding:0 5px; font-size:1.1rem;">×</button>`; const c = $(cId); if (c) c.appendChild(div); if (aF) setTimeout(() => { div.querySelector(`.${vCls}`).focus(); }, 10); }
         function addVoce(cId, dCls, pCls, calcFn, dStr = '', pNum = '', aF = false) { const tr = document.createElement('tr'); tr.className = 'voce-row'; tr.innerHTML = `<td><input type="text" class="${dCls}" placeholder="Voce..." value="${dStr}" style="margin-bottom:5px;"></td><td style="width:110px"><input type="number" class="${pCls}" value="${pNum}" step="0.01" placeholder="0.00" style="margin-bottom:5px;" oninput="${calcFn.name}()"></td><td style="width:30px; text-align:right;"><button tabindex="-1" onclick="this.parentElement.parentElement.remove(); ${calcFn.name}();" style="color:var(--accent); background:none; border:none; cursor:pointer; font-weight:bold; font-size:1.1rem;">×</button></td>`; const c = $(cId); if (c) c.appendChild(tr); if (aF) setTimeout(() => { tr.querySelector(`.${dCls}`).focus(); }, 10); }
 
         // =====================================================================
@@ -5116,12 +5117,12 @@
             const lista = _listaJob(x.acconti).map((a, i) => ({ a, i })).filter(({ a }) => a && (parseFloat(a.val) || 0) > 0);
             $('acc-elenco').innerHTML = lista.length ? `<div style="color:var(--muted); font-size:0.75rem; font-weight:800; margin-bottom:4px;">ACCONTI GIÀ VERSATI</div>` + lista.map(({ a, i }) => `<div class="acc-riga" style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-top:1px solid #334155;">
                     <span><b style="color:white; font-variant-numeric:tabular-nums;">${_eurIt(parseFloat(a.val) || 0)}</b> <span style="color:var(--muted);">· ${htmlEsc(formattaData(a.date) || '')}</span>${a.da_ordine != null ? ' <span style="color:#fbbf24; font-size:0.78rem;">📦 dall\'ordine del ricambio</span>' : ''}</span>
-                    <span style="display:flex; gap:6px; flex-shrink:0;"><button type="button" class="acc-ricevuta-btn" title="Manda la ricevuta di questo acconto su WhatsApp" onclick="ricevutaAcconto(${i})" style="color:white; background:var(--whatsapp); border:1px solid var(--whatsapp); border-radius:6px; cursor:pointer; font-weight:bold; padding:3px 8px;">📲 Ricevuta</button><button type="button" class="acc-togli" title="Togli questo acconto" onclick="togliAccontoRapido(${i})" style="color:#ef4444; background:transparent; border:1px solid #ef4444; border-radius:6px; cursor:pointer; font-weight:bold; padding:3px 9px;">✕</button></span></div>`).join('')
+                    <span style="display:flex; gap:6px; flex-shrink:0;"><button type="button" class="acc-togli" title="Togli questo acconto" onclick="togliAccontoRapido(${i})" style="color:#ef4444; background:transparent; border:1px solid #ef4444; border-radius:6px; cursor:pointer; font-weight:bold; padding:3px 9px;">✕</button></span></div>`).join('')
                 : '<div style="color:var(--muted); font-size:0.88rem;">Nessun acconto ancora.</div>';
-            const ric = $('acc-ricevuta');
-            if (ric) ric.innerHTML = _accAppena ? `<div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:rgba(37,211,102,0.12); border:1px solid var(--whatsapp); border-radius:10px; padding:8px 10px;">
-                    <span style="color:#86efac; font-weight:800;">✅ Acconto di ${_eurIt(_accAppena.val)} registrato</span>
-                    <button type="button" onclick="ricevutaAccontoAppena()" style="background:var(--whatsapp); color:white; border:none; border-radius:8px; padding:8px 12px; font-weight:800; cursor:pointer;">📲 Manda la ricevuta su WhatsApp</button></div>` : '';
+            const ric = $('acc-ricevuta'), nAcc = _accontiDi(x).length;
+            if (ric) ric.innerHTML = nAcc ? `<div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:${_accAppena ? 'rgba(37,211,102,0.12)' : 'transparent'}; border:1px solid var(--whatsapp); border-radius:10px; padding:8px 10px;">
+                    <span style="font-weight:800; color:${_accAppena ? '#86efac' : 'white'};">${_accAppena ? `✅ Acconto di ${_eurIt(_accAppena.val)} registrato` : '🧾 Ricevuta per il cliente'}<span style="display:block; font-weight:600; font-size:0.8rem; color:var(--muted);">${nAcc > 1 ? `tutti i ${nAcc} acconti, ${_eurIt(acc)} in tutto` : `acconto di ${_eurIt(acc)}`}</span></span>
+                    <button type="button" class="acc-ricevuta-btn" onclick="ricevutaAcconti()" style="background:var(--whatsapp); color:white; border:none; border-radius:8px; padding:8px 12px; font-weight:800; cursor:pointer;">📲 Manda la ricevuta su WhatsApp</button></div>` : '';
             $('acc-dove').textContent = ordine ? 'La moto non ha una scheda aperta: l\'acconto resta sull\'ordine e passa da solo nel conto quando arriva la moto.' : 'L\'acconto va sulla scheda della moto: lo ritrovi nel conto, in Bacheca e nella ricevuta.';
         }
         function _dopoAcconto() {
@@ -5163,7 +5164,8 @@
             _dopoAcconto();
         }
         // ── Ricevuta dell'acconto su WhatsApp (v235, Fabio: "devo poter mandare le ricevute al cliente quando mi lascia un acconto";
-        // scelte: messaggio WhatsApp; pulsante nella finestra 💶 Acconto e nel conto accanto agli acconti salvati). Non scrive niente nel cloud.
+        // scelte: messaggio WhatsApp; pulsante nella finestra 💶 Acconto e nel conto). Non scrive niente nel cloud.
+        // v236 (Fabio: "non uno ad uno, il totale degli acconti"; scelta "totale + elenco"): un solo messaggio per scheda con tutti gli acconti.
         function _telRicevuta(x, ordine) {
             if (ordine) return formatPhoneForWa(x.tel_cliente);
             if (formatPhoneForWa(x.tel)) return formatPhoneForWa(x.tel);
@@ -5171,46 +5173,44 @@
             const altro = k ? db.filter(y => y && y.tel && chiaveTarga(y.targa) === k).sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')))[0] : null;
             return formatPhoneForWa(altro && altro.tel);
         }
-        function _testoRicevutaAcconto(x, ordine, a) {
+        function _testoRicevutaAcconti(x, ordine) {
             const nome = String(ordine ? x.cliente || '' : x.nome || x.cognome || '').trim();
             const moto = String(ordine ? x.moto || '' : [x.marca, x.modello].filter(Boolean).join(' ')).trim(), targa = String(x.targa || '').trim();
             const q = parseInt(x.qta, 10) || 1;
             const per = ordine
                 ? `il ricambio *${x.desc || ''}*${q > 1 ? ' ×' + q : ''}${moto || targa ? ` (${[moto, targa ? 'targa ' + targa : ''].filter(Boolean).join(', ')})` : ''}`
                 : (moto || targa ? `la tua *${moto || 'moto'}*${targa ? ` (targa *${targa}*)` : ''}` : 'il lavoro sulla tua moto');
+            const accs = _accontiDi(x).slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
             const tot = ordine ? _tondo((parseFloat(x.prezzo_cliente) || 0) * q) : _totaleLavoro(x);
             const acc = _sommaAcconti(x), resta = _tondo(tot - acc);
             const etTot = ordine ? 'Prezzo del ricambio' : x.stato === 'preventivo' ? 'Totale preventivo' : ['done', 'archived'].includes(x.stato) ? 'Totale lavoro' : 'Totale provvisorio';
+            const testa = accs.length === 1
+                ? `ti confermiamo di aver ricevuto un *acconto di ${_eurIt(acc)}* il ${formattaData(accs[0].date || getOggiLocale())} per ${per}.\n`
+                : `ti riepiloghiamo gli acconti ricevuti per ${per}:\n\n` + accs.map(a => `▪️ ${formattaData(a.date) || '—'}: ${_eurIt(parseFloat(a.val) || 0)}`).join('\n') + `\n*Totale acconti: ${_eurIt(acc)}*\n`;
             const righe = [];
             if (tot > 0) righe.push(`${etTot}: ${_eurIt(tot)}`);
-            if (_accontiDi(x).length > 1) righe.push(`Acconti versati in tutto: ${_eurIt(acc)}`);
             if (tot > 0 && resta > -0.005) righe.push(`*Resta da pagare: ${_eurIt(Math.max(0, resta))}*`);
-            return `Ciao${nome ? ' ' + nome : ''} 👋,\nti confermiamo di aver ricevuto un *acconto di ${_eurIt(parseFloat(a.val) || 0)}* il ${formattaData(a.date || getOggiLocale())} per ${per}.\n`
-                + (righe.length ? '\n' + righe.join('\n') + '\n' : '')
-                + `\nGrazie! 🏍️\n${MGM_INFO.nome}\n📞 ${MGM_INFO.tel}`;
+            return `Ciao${nome ? ' ' + nome : ''} 👋,\n` + testa + (righe.length ? '\n' + righe.join('\n') + '\n' : '') + `\nGrazie! 🏍️\n${MGM_INFO.nome}\n📞 ${MGM_INFO.tel}`;
         }
-        function _mandaRicevutaAcconto(x, ordine, a) {
-            const txt = _testoRicevutaAcconto(x, ordine, a), tel = _telRicevuta(x, ordine);
+        function _mandaRicevutaAcconti(x, ordine) {
+            if (!_accontiDi(x).length) return mostraErrore('Non ci sono acconti da mettere nella ricevuta.');
+            const txt = _testoRicevutaAcconti(x, ordine), tel = _telRicevuta(x, ordine);
             if (!tel) mostraToast('📲 Manca il telefono del cliente: scegli tu la chat in WhatsApp', '#f59e0b');
             window.open(`https://wa.me/${tel || ''}?text=${encodeURIComponent(txt)}`, '_blank');
         }
-        function ricevutaAcconto(i) {
-            const x = _oggettoAcconto(), a = x && _listaJob(x.acconti)[i];
-            if (a) _mandaRicevutaAcconto(x, _accTarget.tipo === 'ordine', a);
-        }
-        function ricevutaAccontoAppena() {
+        function ricevutaAcconti() {
             const x = _oggettoAcconto();
-            if (x && _accAppena) _mandaRicevutaAcconto(x, _accTarget.tipo === 'ordine', _accAppena);
+            if (x) _mandaRicevutaAcconti(x, _accTarget.tipo === 'ordine');
         }
-        // Dal conto: solo per un acconto già salvato (stesso importo e data di uno della scheda), con i totali salvati
-        function ricevutaAccontoConto(btn) {
-            const j = db.find(x => String(x.id) === String(currentJobId)), row = btn && btn.closest('.acc-row');
-            if (!j || !row) return;
-            const val = _tondo(_numIt(row.querySelector('.c_acc_val').value)), data = row.querySelector('.c_acc_date').value;
-            if (!(val > 0)) return mostraErrore('Scrivi prima l\'importo dell\'acconto.');
-            const a = _accontiDi(j).find(y => Math.abs((parseFloat(y.val) || 0) - val) < 0.005 && String(y.date || '') === data);
-            if (!a) return mostraErrore('Questo acconto non è ancora salvato: salva il conto, poi manda la ricevuta.');
-            _mandaRicevutaAcconto(j, false, a);
+        // Dal conto: solo se gli acconti nella finestra sono quelli salvati (altrimenti chiede di salvare), con i totali salvati
+        function ricevutaAccontiConto() {
+            const j = db.find(x => String(x.id) === String(currentJobId));
+            if (!j) return;
+            const firma = l => l.map(a => `${_tondo(parseFloat(a.val) || 0)}|${a.date || ''}`).sort().join(';');
+            const righe = extractList('#conto-acconti-container .acc-row', '.c_acc_val', '.c_acc_date', true);
+            if (!righe.length) return mostraErrore('Non ci sono acconti: aggiungili con "+ Acconto" e salva il conto.');
+            if (firma(righe) !== firma(_accontiDi(j))) return mostraErrore('Gli acconti non sono ancora salvati: salva il conto, poi manda la ricevuta.');
+            _mandaRicevutaAcconti(j, false);
         }
         // Un ordine con acconti che si collega a una scheda: gli acconti passano negli acconti della scheda (una volta sola)
         function _passaAccontiOrdine(o) {

@@ -1,4 +1,4 @@
-const CACHE = 'garage-v235';
+const CACHE = 'garage-v236';
 const APP_SHELL = [
   '/GESTIONALE-MOTO-GARAGE-MARCELLO/',
   '/GESTIONALE-MOTO-GARAGE-MARCELLO/index.html'
