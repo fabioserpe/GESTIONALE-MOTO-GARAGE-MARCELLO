@@ -661,6 +661,51 @@
 .fatt-box ul { margin: 4px 0 0 18px; padding: 0; }
 #fatt-btn-scarica:disabled { opacity: 0.45; cursor: not-allowed; }
 @media (max-width: 768px) { #modal-fattura .fatt-griglia, #modal-fattura .fatt-griglia.fatt-g3 { grid-template-columns: 1fr; } }
+/* Memoria dei pezzi (v241) */
+.mp-box { border: 1px solid rgba(56,189,248,0.45); background: rgba(56,189,248,0.06); border-radius: 10px; padding: 8px 12px; }
+.mp-box > summary { cursor: pointer; color: #7dd3fc; font-weight: 800; }
+.mp-box > summary small { color: var(--muted); font-weight: 600; }
+.mp-griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(620px, 1fr)); gap: 5px 12px; margin-top: 8px; }
+.mp-riga { display: grid; grid-template-columns: 165px 150px minmax(0, 1fr) auto; grid-template-areas: "nome quando fa az"; align-items: center; gap: 2px 10px; padding: 5px 9px; border-radius: 8px; background: rgba(15,23,42,0.55); border: 1px solid transparent; font-size: 0.84rem; }
+.mp-riga.sola-vista { grid-template-columns: 165px 150px 230px minmax(0, 1fr); }
+.mp-nome { grid-area: nome; font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-quando { grid-area: quando; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mp-fa { grid-area: fa; color: #cbd5e1; }
+.mp-fa span { white-space: nowrap; }
+.mp-az { grid-area: az; justify-self: end; min-width: 0; }
+.mp-riga.sola-vista .mp-az { justify-self: stretch; }
+.mp-desc { display: block; color: #94a3b8; font-size: 0.76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-riga.vecchio { background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.5); }
+.mp-riga.vecchio .mp-fa { color: #fca5a5; font-weight: 800; }
+.mp-aggiungi { margin: 0; padding: 3px 9px; font-size: 0.78rem; width: auto; border-radius: 6px; border: 1px solid #38bdf8; background: transparent; color: #7dd3fc; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.mp-gia { color: var(--success); font-size: 0.78rem; font-weight: 800; white-space: nowrap; }
+@media (max-width: 768px) {
+    .mp-griglia { grid-template-columns: 1fr; }
+    .mp-riga, .mp-riga.sola-vista { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nome az" "quando quando" "fa fa"; }
+    .mp-riga.sola-vista { grid-template-areas: "nome nome" "quando quando" "fa fa" "az az"; }
+}
+.mp-mai, .mp-nota { color: var(--muted); font-size: 0.8rem; margin-top: 8px; }
+/* Il {anno} dell'officina (v241) */
+.ao-titolo { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0 0 14px 0; }
+.ao-titolo h3 { color: #f472b6; margin: 0; font-size: 1rem; }
+.ao-numeri { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.ao-num { background: #0f172a; border-radius: 10px; padding: 12px; text-align: center; }
+.ao-num .ao-et { color: var(--muted); font-size: 0.78rem; }
+.ao-num .ao-val { font-size: 1.45rem; font-weight: 900; color: var(--text); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.ao-num .ao-conf { font-size: 0.72rem; color: var(--muted); margin-top: 3px; }
+.ao-su { color: var(--success); font-weight: 800; }
+.ao-giu { color: var(--accent); font-weight: 800; }
+.ao-colonne { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 14px; }
+.ao-col { background: #0f172a; border-radius: 10px; padding: 12px; }
+.ao-col h4 { margin: 0 0 8px 0; font-size: 0.85rem; color: #f9a8d4; }
+.ao-voce { display: flex; justify-content: space-between; gap: 8px; font-size: 0.84rem; padding: 3px 0; border-top: 1px dashed #1e293b; }
+.ao-voce:first-of-type { border-top: none; }
+.ao-voce span:first-child { color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ao-voce b { color: #f9a8d4; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.ao-record { font-size: 0.84rem; color: var(--text); line-height: 1.6; }
+.ao-record b { color: #f9a8d4; }
+@media (max-width: 768px) { .ao-numeri { grid-template-columns: 1fr 1fr; } .ao-num:last-child { grid-column: 1 / -1; } }
+
 .backup-auto { margin: -2px 10px 6px 14px; padding: 5px 9px; border-radius: 6px; font-size: 0.72rem; line-height: 1.35; color: #86efac; background: rgba(34,197,94,0.09); }
 .backup-auto span { color: var(--muted); }
 .backup-auto.allarme { color: #fecaca; background: rgba(220,38,38,0.25); font-weight: 700; }
@@ -1457,6 +1502,9 @@
                 <h3 style="color:var(--warning); margin:0 0 15px 0; font-size:0.9rem;">📋 Riepilogo Anno Corrente</h3>
                 <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:15px;" id="stats-riepilogo-anno"></div>
             </div>
+
+            <!-- Il {anno} dell'officina (v241): riassunto dell'anno scelto in alto -->
+            <div class="card mt-20" id="stats-anno-officina" style="flex-shrink:0;"></div>
         </div>
 
         <div id="view-magazzino" class="view hidden">
@@ -2209,6 +2257,9 @@
             <!-- Scheda tecnica del modello -->
             <div id="conto-scheda-tecnica" class="mb-20" style="display:none;"></div>
 
+            <!-- Memoria dei pezzi (v241): quando è stato cambiato l'ultima volta ogni pezzo di questa moto -->
+            <div id="conto-memoria" class="mb-20" style="display:none;"></div>
+
             <!-- Voci Riparazione - full width per avere spazio ai campi IVA -->
             <div class="section-dark border-accent mb-20">
                 <h3 style="color:var(--accent);" class="mb-15">Voci Riparazione / Ricambi</h3>
@@ -2606,6 +2657,16 @@
             <div id="fatt-errori"></div>
             <div id="fatt-fatto"></div>
             <div class="flex-row mt-15"><button type="button" class="btn btn-dark" style="flex:1;" onclick="closeModal('modal-fattura')">Chiudi</button><button type="button" id="fatt-btn-scarica" class="btn" style="flex:1.6; background:#f59e0b; color:black; font-weight:800;" onclick="scaricaFattura()">⬇️ Scarica la fattura per BlueNext</button></div>
+        </div>
+    </div>
+
+    <!-- Memoria dei pezzi (v241), dallo Storico del cliente -->
+    <div id="modal-memoria" class="modal hidden no-print" style="z-index:10001;">
+        <div class="modal-content" style="max-width:980px; width:95vw;">
+            <h2 style="color:#7dd3fc; margin:0 0 6px 0;">🧠 Memoria dei pezzi</h2>
+            <div id="mp-testa" style="color:var(--muted); margin-bottom:10px;"></div>
+            <div id="mp-corpo"></div>
+            <div class="flex-row mt-15" style="justify-content:flex-end;"><button type="button" class="btn btn-dark w-auto" onclick="closeModal('modal-memoria')">Chiudi</button></div>
         </div>
     </div>
 
@@ -4788,6 +4849,176 @@
                 ${!codici && !dati.length ? '<div style="color:var(--muted); margin-top:6px;">Scheda ancora vuota.</div>' : ''}
                 <div style="margin-top:6px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;"><button type="button" class="btn btn-dark w-auto" style="margin:0; padding:4px 10px; font-size:0.8rem;" onclick="apriSchedaTecnica('${htmlEsc(String(sc.id))}')">Apri la scheda</button>${(() => { const np = _proposteScheda(sc).length; return np ? `<span class="st-da-confermare" role="button" tabindex="0" onclick="apriSchedaTecnica('${htmlEsc(String(sc.id))}')" style="cursor:pointer; font-size:0.78rem; color:#7dd3fc; border:1px solid rgba(56,189,248,0.5); border-radius:10px; padding:1px 8px;">🤖 ${np} da confermare dai lavori</span>` : ''; })()}</div>
             </details>`;
+        }
+
+        // ── Memoria dei pezzi (v241, idea scelta da Fabio il 30/12: "mi piacciono, procediamo"). Per la moto del conto (stessa chiaveTarga):
+        // quando e a quanti km è stato cambiato l'ultima volta ogni pezzo importante, letto dai conti dei lavori chiusi (anche i lavori passati).
+        // Non scrive niente nel cloud. anni = dopo quanto il pezzo diventa rosso (0 = mai: pastiglie e catena si consumano, il tempo non dice niente).
+        const PEZZI_MEMORIA = [
+            { k: 'olio', nome: 'Olio motore', ic: '🛢️', anni: 1, base: true },
+            { k: 'filtro_olio', nome: 'Filtro olio', ic: '🛢️', anni: 1, base: true },
+            { k: 'filtro_aria', nome: 'Filtro aria', ic: '💨', anni: 2, base: true },
+            { k: 'candele', nome: 'Candele', ic: '⚡', anni: 2, base: true },
+            { k: 'liquido_freni', nome: 'Liquido freni', ic: '🧴', anni: 2, base: true },
+            { k: 'liquido_raff', nome: 'Liquido raffreddamento', ic: '❄️', anni: 3 },
+            { k: 'past_ant', nome: 'Pastiglie anteriori', ic: '🛑', anni: 0 },
+            { k: 'past_post', nome: 'Pastiglie posteriori', ic: '🛑', anni: 0 },
+            { k: 'past', nome: 'Pastiglie (ant. o post.?)', ic: '🛑', anni: 0 },
+            { k: 'gomma_ant', nome: 'Gomma anteriore', ic: '🛞', anni: 5 },
+            { k: 'gomma_post', nome: 'Gomma posteriore', ic: '🛞', anni: 5 },
+            { k: 'gomma', nome: 'Gomma (ant. o post.?)', ic: '🛞', anni: 5 },
+            { k: 'trasmissione', nome: 'Kit trasmissione', ic: '⛓️', anni: 0 },
+            { k: 'cinghia', nome: 'Cinghia', ic: '➰', anni: 2 },
+            { k: 'rulli', nome: 'Rulli variatore', ic: '⚙️', anni: 2 },
+            { k: 'batteria', nome: 'Batteria', ic: '🔋', anni: 4 },
+        ];
+        // Righe che non sono una sostituzione (controlli, pulizie, ricariche, sconti)
+        const _MP_NON_CAMBIO = /\b(CONTROLL|VERIFIC|RABBOCC|REGOLAZ|REGISTRAZ|PULIZI|INGRASS|LUBRIFICAZ|ISPEZION|DIAGNOS|SCONTO|OMAGGIO|ABBUONO|RICARIC|CARICA\s+BATTERI|PROVA\s+BATTERI|TEST\s+BATTERI)/;
+        const _MP_NON_OLIO = /FORCELL|FRENI|FRENO|TRASMISS|CARDANO|MOZZO|CATENA|SPRAY|MISCELA|ADDITIV|TAPPO|GUARNIZ|PARAOLIO|POMPA|RADIATOR|SENSORE|SMALTIMENTO|\b2T\b|DIFFERENZ|INGRANAGG|IDRAULIC|AMMORTIZZ|SOSPENS|PRESSOSTAT|PERDITA|TENUTA|COPPA|GRASSO|OLIO\s+(DEL\s+)?CAMBIO/;
+        // Pezzi sostituiti in una riga del conto (descrizione + nome dell'articolo del magazzino) → chiavi di PEZZI_MEMORIA, più 'tagliando'
+        function _pezziDaRiga(desc, it) {
+            if (it && MAG_CAT_ABB.includes(String(it.categoria || ''))) return [];
+            const t = (_maiusc(desc) + ' ' + _maiusc(it && it.nome)).trim();
+            if (!t || _MP_NON_CAMBIO.test(t)) return [];
+            const out = [], senzaFiltri = t.replace(/FILTRO\s+(DELL['’]\s*)?(OLIO|ARIA)/g, ' ');
+            if (!_MP_NON_OLIO.test(senzaFiltri) && (/\bOLIO\b/.test(senzaFiltri) || /\b\d{1,2}W-?\d{2}\b/.test(senzaFiltri))) out.push('olio');
+            if (/FILTRO\s+(DELL['’]\s*)?OLIO/.test(t) || /\bOLIO\b.*\bE\s+(IL\s+)?FILTRO\b/.test(t)) out.push('filtro_olio');
+            if (/FILTRO\s+(DELL['’]\s*)?ARIA/.test(t)) out.push('filtro_aria');
+            if (/\bCANDEL/.test(t)) out.push('candele');
+            if (/(LIQUIDO|OLIO)\s+(DEI\s+|DEL\s+|PER\s+(I\s+)?)?FREN|\bDOT\s?[345]\b|SPURGO\s+(DEI\s+|DEL\s+)?FREN/.test(t)) out.push('liquido_freni');
+            if (/ANTIGELO|REFRIGERANTE|LIQUIDO\s+(DI\s+|DEL\s+|PER\s+(IL\s+)?)?(RAFFREDD|RADIATOR)/.test(t)) out.push('liquido_raff');
+            if (/PASTIGLI|PASTICCH/.test(t)) {
+                const a = /\bANT/.test(t), p = /\bPOST/.test(t);
+                if (a) out.push('past_ant');
+                if (p) out.push('past_post');
+                if (!a && !p) out.push('past');
+            }
+            if (/\bGOMM|PNEUMATIC|COPERTON/.test(t) && !/CAMERA\s+D['’]?\s*ARIA|\bVALVOL|TOPPA/.test(t)) {
+                const a = /\bANT/.test(t), p = /\bPOST/.test(t);
+                if (a) out.push('gomma_ant');
+                if (p) out.push('gomma_post');
+                if (!a && !p) { if (/\bGOMME\b|PNEUMATICI|COPERTONI|\bCOPPIA\b|\bTRENO\b/.test(t)) out.push('gomma_ant', 'gomma_post'); else out.push('gomma'); }
+            }
+            if (/KIT\s+(DI\s+)?(TRASMISS|CATENA)|\bCATENA\b.*\b(CORONA|PIGNONE)|\bCORONA\b.*\bPIGNONE\b/.test(t)) out.push('trasmissione');
+            if (/\bCINGHIA/.test(t)) out.push('cinghia');
+            if (/\bRULLI/.test(t)) out.push('rulli');
+            if (/\bBATTERI/.test(t)) out.push('batteria');
+            if (/\bTAGLIAND/.test(t)) out.push('tagliando');
+            return out;
+        }
+        // Ultima sostituzione di ogni pezzo sulla moto: { lavori, pezzi: { k: { data, km, desc, price, iva, qty, mag, daTagliando } } }
+        function _memoriaPezzi(targa, escludiId) {
+            const tk = chiaveTarga(targa), pezzi = {};
+            if (!tk) return { lavori: 0, pezzi };
+            const magPer = cod => cod ? (inventarioMag || []).find(i => i && String(i.codice) === String(cod)) || null : null;
+            const lavori = db.filter(j => j && chiaveTarga(j.targa) === tk && (j.stato === 'done' || j.stato === 'archived') && String(j.id) !== String(escludiId));
+            lavori.forEach(j => {
+                const data = String(j.data_chiusura || j.data || ''), km = _kmNum(j.km), visti = {};
+                let tagliando = null;
+                _listaJob(j.conto).forEach(c => {
+                    if (!c || typeof c !== 'object' || (parseFloat(c.price) || 0) < 0) return;
+                    const it = magPer(c.mag_codice);
+                    _pezziDaRiga(c.desc, it).forEach(k => {
+                        if (k === 'tagliando') { tagliando = tagliando || c; return; }
+                        if (!visti[k]) visti[k] = { desc: String(c.desc || (it && it.nome) || ''), price: parseFloat(c.price) || 0, iva: c.iva !== undefined ? c.iva : 22, qty: Number(c.qty) || 1, mag: it ? String(it.codice) : '' };
+                    });
+                });
+                // Una riga "TAGLIANDO" senza dettagli vale come olio e filtro olio
+                if (tagliando) ['olio', 'filtro_olio'].forEach(k => { if (!visti[k]) visti[k] = { desc: String(tagliando.desc || 'TAGLIANDO'), daTagliando: true }; });
+                Object.entries(visti).forEach(([k, v]) => {
+                    const p = pezzi[k];
+                    if (!p || data > p.data || (data === p.data && (km || 0) > (p.km || 0))) pezzi[k] = Object.assign({ data, km }, v);
+                });
+            });
+            return { lavori: lavori.length, pezzi };
+        }
+        function _mesiDa(iso) {
+            const p = String(iso || '').split('-').map(Number), o = getOggiLocale().split('-').map(Number);
+            if (p.length < 3 || !p[0]) return null;
+            return Math.max(0, (o[0] - p[0]) * 12 + (o[1] - p[1]) - (o[2] < p[2] ? 1 : 0));
+        }
+        function _testoFa(m) {
+            if (m == null) return '';
+            if (m < 1) return 'meno di un mese fa';
+            if (m < 12) return m === 1 ? '1 mese fa' : m + ' mesi fa';
+            const a = Math.floor(m / 12), r = m % 12;
+            return (a === 1 ? '1 anno' : a + ' anni') + (r ? ' e ' + (r === 1 ? '1 mese' : r + ' mesi') : '') + ' fa';
+        }
+        const _kmIt = n => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' km';   // sempre col punto: 3.700 km
+        let _mpUltima = {}, _mpChiuso = null, _mpTimer = null;   // _mpChiuso null = come di solito: aperto sul Mac, chiuso sul telefono
+        // conConto: nel conto (pulsante "+ Nel conto" e "✓ nel conto"); nello Storico solo da vedere
+        function _htmlMemoriaPezzi(mem, kmOra, conConto, nelConto) {
+            // I pezzi da controllare (rossi) in cima, poi nell'ordine dell'elenco
+            const righe = PEZZI_MEMORIA.filter(p => mem.pezzi[p.k]).map(p => {
+                const u = mem.pezzi[p.k], mesi = _mesiDa(u.data), vecchio = p.anni > 0 && mesi != null && mesi >= p.anni * 12;
+                const kmFa = kmOra && u.km && kmOra > u.km ? ` <span>· ${_kmIt(kmOra - u.km)} fa</span>` : '';
+                const regola = p.anni ? `di solito si cambia ogni ${p.anni === 1 ? 'anno' : p.anni + ' anni'}` : 'si consuma: guarda lo spessore, il tempo non basta';
+                const ultima = (u.daTagliando ? 'dal tagliando: ' : '') + u.desc;
+                const azione = !conConto ? `<span class="mp-desc">${htmlEsc(ultima)}</span>` : nelConto.has(p.k) ? '<span class="mp-gia">✓ nel conto</span>'
+                    : `<button type="button" class="mp-aggiungi" onclick="memoriaNelConto('${p.k}')" title="Aggiunge una voce al conto">+ Nel conto</button>`;
+                return { vecchio, html: `<div class="mp-riga${vecchio ? ' vecchio' : ''}${conConto ? '' : ' sola-vista'}" data-pezzo="${p.k}" title="${htmlEsc(`Ultima volta: ${ultima} · ${regola}`)}">
+                    <span class="mp-nome">${p.ic} ${htmlEsc(p.nome)}</span>
+                    <span class="mp-quando">${formattaData(u.data)}${u.km ? ' · ' + _kmIt(u.km) : ''}</span>
+                    <span class="mp-fa"><span>${_testoFa(mesi)}</span>${kmFa}</span>
+                    <span class="mp-az">${azione}</span></div>` };
+            }).sort((a, b) => b.vecchio - a.vecchio).map(r => r.html);
+            const mai = PEZZI_MEMORIA.filter(p => p.base && !mem.pezzi[p.k]).map(p => p.nome);
+            return (righe.length ? `<div class="mp-griglia">${righe.join('')}</div>` : '<div class="mp-mai">Nei conti di questa moto non ho trovato pezzi che riconosco.</div>')
+                + (mai.length ? `<div class="mp-mai">Mai cambiati da noi: ${htmlEsc(mai.join(', '))}</div>` : '')
+                + `<div class="mp-nota">Letto da ${mem.lavori === 1 ? '1 lavoro chiuso' : mem.lavori + ' lavori chiusi'} di questa moto. In rosso: cambiato da più tempo del solito (passa sopra per vedere la regola).</div>`;
+        }
+        // Pezzi già nelle righe del conto aperto (per "✓ nel conto")
+        function _pezziNelConto() {
+            const s = new Set();
+            document.querySelectorAll('#conto-rows tr.voce-row').forEach(tr => {
+                const d = tr.querySelector('.r-desc'), cod = tr.dataset.magCodice, it = cod ? (inventarioMag || []).find(i => i && String(i.codice) === String(cod)) : null;
+                const k = _pezziDaRiga(d ? d.value : '', it);
+                k.forEach(x => s.add(x));
+                if (k.includes('tagliando')) { s.add('olio'); s.add('filtro_olio'); }
+            });
+            return s;
+        }
+        function _renderMemoriaConto(j) {
+            const box = $('conto-memoria');
+            if (!box) return;
+            j = j || db.find(x => String(x.id) === String(currentJobId));
+            const mem = j ? _memoriaPezzi(j.targa, j.id) : { lavori: 0, pezzi: {} };
+            _mpUltima = mem.pezzi;
+            if (!j || !mem.lavori) { box.style.display = 'none'; box.innerHTML = ''; return; }
+            const kmOra = _kmNum(j.km) || Math.max(0, ...Object.values(mem.pezzi).map(u => u.km || 0)) || null;
+            const nRossi = PEZZI_MEMORIA.filter(p => { const u = mem.pezzi[p.k], m = u ? _mesiDa(u.data) : null; return u && p.anni > 0 && m != null && m >= p.anni * 12; }).length;
+            box.style.display = '';
+            const aperto = _mpChiuso === null ? !window.matchMedia('(max-width: 768px)').matches : !_mpChiuso;
+            box.innerHTML = `<details class="mp-box"${aperto ? ' open' : ''} ontoggle="_mpChiuso = !this.open">
+                <summary>🧠 Memoria dei pezzi <small>· ultima sostituzione su questa moto${nRossi ? ` · <span style="color:#fca5a5;">${nRossi} da controllare</span>` : ''}</small></summary>
+                ${_htmlMemoriaPezzi(mem, kmOra, true, _pezziNelConto())}
+            </details>`;
+        }
+        // Le righe del conto cambiano → "✓ nel conto" aggiornato (con calma, mentre si scrive)
+        function _memoriaContoPresto() {
+            clearTimeout(_mpTimer);
+            _mpTimer = setTimeout(() => { if (!$('modal-conto').classList.contains('hidden') && $('conto-memoria').innerHTML) _renderMemoriaConto(); }, 400);
+        }
+        function memoriaNelConto(k) {
+            const u = _mpUltima[k], p = PEZZI_MEMORIA.find(x => x.k === k);
+            if (!u || !p) return;
+            const it = u.mag ? (inventarioMag || []).find(i => i && String(i.codice) === String(u.mag)) : null;
+            const desc = u.daTagliando ? p.nome.toUpperCase() : (u.desc || p.nome).toUpperCase();
+            const prezzo = u.daTagliando ? '' : it && parseFloat(it.prezzo_pubblico) > 0 ? parseFloat(it.prezzo_pubblico) : (u.price || '');
+            addVoceConto(desc, prezzo, u.iva !== undefined ? u.iva : 22, false, it ? it.codice : '', u.qty || 1);
+            calcContoTotal();
+            const righe = document.querySelectorAll('#conto-rows tr.voce-row'), ultima = righe[righe.length - 1];
+            if (ultima && !prezzo) setTimeout(() => ultima.querySelector('.r-price').focus(), 10);
+            _renderMemoriaConto();
+        }
+        // Dallo Storico del cliente: la stessa memoria, solo da vedere
+        function apriMemoriaPezzi(encTarga) {
+            const k = safeDecode(encTarga), mem = _memoriaPezzi(k, null);
+            const ult = db.filter(j => chiaveTarga(j.targa) === k).sort((a, b) => String(a.data_chiusura || a.data || '').localeCompare(String(b.data_chiusura || b.data || ''))).pop() || {};
+            const kmOra = Math.max(0, ...db.filter(j => chiaveTarga(j.targa) === k).map(j => _kmNum(j.km) || 0)) || null;
+            $('mp-testa').innerHTML = `🏍️ <b style="color:var(--text);">${htmlEsc(`${ult.marca || ''} ${ult.modello || ''}`.trim() || 'Moto')}</b> <span class="targa-badge" style="font-size:0.8rem; padding:1px 6px; margin-left:4px;">${htmlEsc(ult.targa || k)}</span>${kmOra ? ` · ultimi km segnati: ${_kmIt(kmOra)}` : ''}`;
+            $('mp-corpo').innerHTML = mem.lavori ? _htmlMemoriaPezzi(mem, kmOra, false, new Set()) : '<div class="mp-mai">Nessun lavoro chiuso per questa moto.</div>';
+            $('modal-memoria').classList.remove('hidden');
         }
 
         // Anno della moto (v207): j.anno sulla scheda; per una targa già vista si riprende dall'ultima scheda che lo ha
@@ -8878,6 +9109,7 @@ Moto Garage Marcello — ${MGM_INFO.tel}. A presto! 🏍️`;
             _consigliDi(j).forEach(c => addConsiglioConto(c.testo, Number(c.mesi) || 0, false, c.id));
             _renderConsigliPrima();
             _renderSchedaConto(j);
+            _renderMemoriaConto(j);
             $('modal-conto').classList.remove('hidden');
         }
 
@@ -9048,6 +9280,7 @@ A presto!`;
         // IVA della voce: 0 è un valore valido (bolli, spese anticipate), 22 solo se manca
         function _ivaRiga(tr) { const v = parseFloat(tr && tr.dataset.iva); return isNaN(v) ? 22 : v; }
         function calcContoTotal() {
+            _memoriaContoPresto();
             const rows = document.querySelectorAll('#conto-rows tr.voce-row');
             let totLordo = 0;
             const ivaGroups = {};
@@ -10225,7 +10458,8 @@ A presto!`;
             const _pp = Object.entries(_tg).map(([k, m]) => { const p = passaportiIdx[k], on = !!(p && p.attivo);
                 return `<button type="button" class="pp-chip" onclick="apriPassaporto('${safeEncode(k)}')" style="width:auto; margin:0; background:${on ? 'rgba(52,211,153,0.12)' : 'transparent'}; border:1px solid ${on ? '#34d399' : '#475569'}; color:var(--text); border-radius:20px; padding:6px 12px; font-size:0.85rem; cursor:pointer;">🛡️ ${htmlEsc(k)}${m ? ' · ' + htmlEsc(m) : ''} — <b style="color:${on ? '#34d399' : 'var(--muted)'};">${on ? 'passaporto attivo' : 'attiva passaporto'}</b></button>`; }).join('');
             const _lp = Object.keys(_tg).map(k => `<button type="button" class="lp-btn" onclick="apriLavoroPassato('${safeEncode(clientId)}', '${safeEncode(k)}')" style="width:auto; margin:0; background:transparent; border:1px dashed #38bdf8; color:#7dd3fc; border-radius:20px; padding:6px 12px; font-size:0.85rem; cursor:pointer;" title="Lavori fatti prima del gestionale, con la data esatta">🕰️ + Lavoro passato${Object.keys(_tg).length > 1 ? ' · ' + htmlEsc(k) : ''}</button>`).join('');
-            if (_pp || _lp) stCorpo.insertAdjacentHTML('afterbegin', `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">${_pp}${_lp}</div>`);
+            const _mp = Object.keys(_tg).filter(k => _tutti.some(j => chiaveTarga(j.targa) === k && (j.stato === 'done' || j.stato === 'archived'))).map(k => `<button type="button" class="mp-btn" onclick="apriMemoriaPezzi('${safeEncode(k)}')" style="width:auto; margin:0; background:transparent; border:1px solid #38bdf8; color:#7dd3fc; border-radius:20px; padding:6px 12px; font-size:0.85rem; cursor:pointer;" title="Quando è stato cambiato l'ultima volta ogni pezzo">🧠 Memoria dei pezzi${Object.keys(_tg).length > 1 ? ' · ' + htmlEsc(k) : ''}</button>`).join('');   // v241
+            if (_pp || _lp || _mp) stCorpo.insertAdjacentHTML('afterbegin', `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">${_pp}${_mp}${_lp}</div>`);
             $('modal-storico').classList.remove('hidden');
         }
 
@@ -10539,6 +10773,88 @@ A presto!`;
                     <div style="color:${s.col}; font-size:1.4rem; font-weight:900;">${s.val}${s.suf}</div>
                 </div>`).join('');
             }
+            if ($('stats-anno-officina')) $('stats-anno-officina').innerHTML = _htmlAnnoOfficina(aS);   // v241
+        }
+
+        // ── Il {anno} dell'officina (v241, idea scelta da Fabio il 30/12): riassunto dell'anno scelto in alto nelle Statistiche, con il
+        // confronto con l'anno prima. Stessa regola delle Statistiche: lavori done/archived per data_chiusura (o data), senza i lavori
+        // passati inseriti a mano (che però contano per sapere se un cliente è nuovo).
+        const GIORNI_IT = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
+        function _annoOfficina(anno) {
+            const chiusi = db.filter(j => j && (j.stato === 'done' || j.stato === 'archived'));
+            const dataDi = j => String(j.data_chiusura || j.data || '');
+            const cliente = j => j.clientId ? 'id:' + j.clientId : 'n:' + _maiusc(`${j.cognome || ''} ${j.nome || ''}`);
+            const delAnno = a => chiusi.filter(j => !j.lavoro_passato && dataDi(j).slice(0, 4) === String(a));
+            const primaVolta = {};
+            chiusi.forEach(j => { const k = cliente(j), d = dataDi(j); if (d && (!primaVolta[k] || d < primaVolta[k])) primaVolta[k] = d; });
+            const conta = (lista, chiave) => { const m = {}; lista.forEach(x => { const k = chiave(x); if (k) m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); };
+            const riass = a => {
+                const jj = delAnno(a), clienti = new Set(jj.map(cliente));
+                const tagliandi = jj.filter(j => /TAGLIAND/.test(_maiusc(_titoloIntervento(_listaJob(j.conto).map(c => String((c && c.desc) || '')), j.lavori_richiesti).titolo))).length;
+                return { jj, lavori: jj.length, moto: new Set(jj.map(j => chiaveTarga(j.targa)).filter(Boolean)).size, clienti: clienti.size,
+                    nuovi: [...clienti].filter(k => String(primaVolta[k] || '').slice(0, 4) === String(a)).length, tagliandi,
+                    incasso: jj.reduce((s, j) => s + (parseFloat(j.totale_lordo) || 0), 0) };
+            };
+            const ora = riass(anno), prima = riass(anno - 1), jj = ora.jj;
+            // Una moto per marca e per modello (le stesse moto tornate più volte contano una volta)
+            const motoUniche = {}, gm = {}, marcaDi = v => gm[v] !== undefined ? gm[v] : (gm[v] = _maiusc(v) ? _gruppoMarca(v) : '');
+            jj.forEach(j => { const k = chiaveTarga(j.targa) || 'id' + j.id; motoUniche[k] = j; });
+            const marche = conta(Object.values(motoUniche), j => marcaDi(j.marca));
+            const modelli = conta(Object.values(motoUniche), j => _maiusc(j.modello) ? `${marcaDi(j.marca)} ${_maiusc(j.modello)}`.trim() : '');
+            // Pezzi cambiati (come la memoria dei pezzi): una volta per lavoro
+            const pezzi = {};
+            const magPer = cod => cod ? (inventarioMag || []).find(i => i && String(i.codice) === String(cod)) || null : null;
+            jj.forEach(j => {
+                const s = new Set();
+                _listaJob(j.conto).forEach(c => { if (c && (parseFloat(c.price) || 0) >= 0) _pezziDaRiga(c.desc, magPer(c.mag_codice)).forEach(k => s.add(k)); });
+                if (s.has('tagliando')) { s.add('olio'); s.add('filtro_olio'); s.delete('tagliando'); }
+                if (s.has('past_ant') || s.has('past_post')) s.delete('past');
+                s.forEach(k => { pezzi[k] = (pezzi[k] || 0) + 1; });
+            });
+            const nomePezzo = k => ({ past: 'Pastiglie freno', gomma: 'Gomme' })[k] || (PEZZI_MEMORIA.find(p => p.k === k) || {}).nome || k;
+            const pezziTop = Object.entries(pezzi).sort((a, b) => b[1] - a[1] || nomePezzo(a[0]).localeCompare(nomePezzo(b[0]))).map(([k, n]) => [nomePezzo(k), n]);
+            // Clienti tornati più volte
+            const visite = {}, nomi = {};
+            jj.forEach(j => { const k = cliente(j); visite[k] = (visite[k] || 0) + 1; nomi[k] = `${_maiusc(j.cognome)} ${j.nome || ''}`.trim() || 'Cliente'; });
+            const fedeli = Object.entries(visite).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1] || nomi[a[0]].localeCompare(nomi[b[0]])).map(([k, n]) => [nomi[k], n]);
+            // Record
+            const perMese = conta(jj, j => dataDi(j).slice(5, 7)), perGiorno = conta(jj, j => dataDi(j).slice(0, 10));
+            const perSett = conta(jj, j => { const p = dataDi(j).split('-').map(Number); return p.length === 3 ? String(new Date(p[0], p[1] - 1, p[2]).getDay()) : ''; });
+            return { anno, ora, prima, marche, modelli, pezziTop, fedeli, tornati: fedeli.length, perMese, perGiorno, perSett };
+        }
+        function _confrontoAnno(v, p, anno, euro) {
+            if (!p) return `<div class="ao-conf">nel ${anno - 1}: —</div>`;
+            const d = Math.round((v - p) / p * 100), f = x => euro ? _eurIt(x) : x;
+            if (!d) return `<div class="ao-conf">come nel ${anno - 1} (${f(p)})</div>`;
+            return `<div class="ao-conf"><span class="${d >= 0 ? 'ao-su' : 'ao-giu'}">${d >= 0 ? '▲ +' : '▼ '}${d}%</span> sul ${anno - 1} (${f(p)})</div>`;
+        }
+        function _htmlAnnoOfficina(anno) {
+            const a = _annoOfficina(anno), o = a.ora, p = a.prima, inCorso = anno === new Date().getFullYear();
+            const titolo = `<div class="ao-titolo"><h3>🎉 Il ${anno} dell'officina</h3><span style="color:var(--muted); font-size:0.8rem;">${inCorso ? 'fino a oggi · ' : ''}lavori chiusi, confronto con il ${anno - 1}</span></div>`;
+            if (!o.lavori) return titolo + `<div style="color:var(--muted); font-size:0.85rem;">Nessun lavoro chiuso nel ${anno}.</div>`;
+            const num = (et, v, pv, euro) => `<div class="ao-num"><div class="ao-et">${et}</div><div class="ao-val">${euro ? _eurIt(v) : v}</div>${_confrontoAnno(v, pv, anno, euro)}</div>`;
+            const elenco = (titolo, righe, suf, vuoto) => `<div class="ao-col"><h4>${titolo}</h4>${righe.length ? righe.slice(0, 6).map(([n, v]) => `<div class="ao-voce"><span title="${htmlEsc(n)}">${htmlEsc(n)}</span><b>${v}${Array.isArray(suf) ? suf[v === 1 ? 0 : 1] : suf}</b></div>`).join('') : `<div style="color:var(--muted); font-size:0.82rem;">${vuoto}</div>`}</div>`;
+            const mese = a.perMese[0], giorno = a.perGiorno[0], sett = a.perSett[0];
+            const record = `<div class="ao-col"><h4>🏁 Record</h4><div class="ao-record">
+                ${mese ? `Mese più pieno: <b>${MESI_IT[parseInt(mese[0], 10) - 1].toLowerCase()}</b> (${mese[1] === 1 ? '1 lavoro' : mese[1] + ' lavori'})<br>` : ''}
+                ${giorno && giorno[1] >= 2 ? `Giorno più pieno: <b>${formattaData(giorno[0])}</b> (${giorno[1]} lavori chiusi)<br>` : ''}
+                ${sett ? `Giorno della settimana più pieno: <b>${GIORNI_IT[parseInt(sett[0], 10)]}</b><br>` : ''}
+                Clienti tornati più di una volta: <b>${a.tornati}</b> su ${o.clienti}
+            </div></div>`;
+            return titolo + `<div class="ao-numeri">
+                    ${num('🔧 Lavori chiusi', o.lavori, p.lavori)}
+                    ${num('🏍️ Moto diverse', o.moto, p.moto)}
+                    ${num('👋 Clienti nuovi', o.nuovi, p.nuovi)}
+                    ${num('🛢️ Tagliandi', o.tagliandi, p.tagliandi)}
+                    ${num('💶 Incasso', o.incasso, p.incasso, true)}
+                </div>
+                <div class="ao-colonne">
+                    ${elenco('🏷️ Marche più viste', a.marche, ' moto', 'Nessuna marca scritta')}
+                    ${elenco('🏍️ Modelli più visti', a.modelli, ' moto', 'Nessun modello scritto')}
+                    ${elenco('🔩 Pezzi più cambiati', a.pezziTop, [' volta', ' volte'], 'Nessun pezzo riconosciuto nei conti')}
+                    ${elenco('❤️ Clienti più affezionati', a.fedeli, ' visite', 'Nessun cliente tornato due volte')}
+                    ${record}
+                </div>`;
         }
 
         // =====================================================================
