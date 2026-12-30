@@ -3508,6 +3508,92 @@
     try { localStorage.removeItem('mgm_backup_auto_avviso'); } catch (e) {}
   });
 
+  await passo('Cambio del codice SKU nel magazzino (v240)', async () => {
+    // v240 (Fabio: "devo poter modificare i codici sku del magazzino degli articoli già presenti")
+    const el = id => document.getElementById(id);
+    const toast = () => (document.querySelector('.toast-msg') || {}).textContent || '';
+    const dbPrima = JSON.parse(JSON.stringify(fb.leggi('db'))), loPrima = JSON.parse(JSON.stringify(fb.leggi('lista_ordini') || [])), oaPrima = JSON.parse(JSON.stringify(fb.leggi('ordini_abb') || []));
+    const jj = id => recordDi('db', id);
+    fb.scritturaRemota({
+      'magazzino/ZZ-A': { codice: 'ZZ-A', nome: 'FILTRO ZZ', marca: 'HIFLO', categoria: 'MOTORE', giacenza: 5, prezzo: 4, prezzo_pubblico: 9, min_stock: 1 },
+      'magazzino/ZZ-B': { codice: 'ZZ-B', nome: 'CANDELA ZZ', marca: 'NGK', categoria: 'MOTORE', giacenza: 3, prezzo: 3, prezzo_pubblico: 7, min_stock: 1 },
+      'magazzino/ZZC-M-NERO': { codice: 'ZZC-M-NERO', sku: 'ZZC', nome: 'CASCO ZZ', marca: 'AGV', categoria: 'CASCHI', taglia: 'M', colore: 'NERO', giacenza: 1, prezzo: 100, prezzo_pubblico: 150, min_stock: 1 },
+      'magazzino/ZZC-L-NERO': { codice: 'ZZC-L-NERO', sku: 'ZZC', nome: 'CASCO ZZ', marca: 'AGV', categoria: 'CASCHI', taglia: 'L', colore: 'NERO', giacenza: 1, prezzo: 100, prezzo_pubblico: 150, min_stock: 1 },
+      'magazzino/ZZC-M-BIANCO': { codice: 'ZZC-M-BIANCO', sku: 'ZZC', nome: 'CASCO ZZ', marca: 'AGV', categoria: 'CASCHI', taglia: 'M', colore: 'BIANCO', giacenza: 1, prezzo: 100, prezzo_pubblico: 150, min_stock: 1 },
+      db: Object.values(dbPrima).concat([
+        { id: 98001, stato: 'archived', data: '2026-11-02', data_chiusura: '2026-11-02', cognome: 'ZZSKU', nome: 'UNO', marca: 'HONDA', modello: 'SH 125', targa: 'SK98001', conto: [{ desc: 'FILTRO ZZ', price: 9, qty: 2, iva: 22, mag_codice: 'ZZ-A' }, { desc: 'LAVORO', price: 30, qty: 1, iva: 22 }], totale_lordo: 48, mag_scalati: { 'ZZ-A': 2 }, mag_conteggio: true },
+        { id: 98002, stato: 'doing', data: oggi, cognome: 'ZZSKU', nome: 'DUE', marca: 'HONDA', modello: 'SH 125', targa: 'SK98002', conto: [{ desc: 'FILTRO ZZ', price: 9, qty: 1, iva: 22, mag_codice: 'ZZ-A' }] },
+        { id: 98003, stato: 'doing', data: oggi, cognome: 'ZZSKU', nome: 'TRE', marca: 'YAMAHA', modello: 'X', targa: 'SK98003', conto: [{ desc: 'CANDELA ZZ', price: 7, qty: 1, iva: 22, mag_codice: 'ZZ-B' }] },
+      ]),
+      lista_ordini: Object.values(loPrima).concat([
+        { id: 98101, codice: 'ZZ-A', nome: 'FILTRO ZZ', categoria: 'MOTORE', qta: 4 },
+        { id: 98102, codice: 'ZZC', nome: 'CASCO ZZ', categoria: 'CASCHI', taglia: 'XL', colore: 'NERO', qta: 1 },
+      ]),
+      ordini_abb: Object.values(oaPrima).concat([
+        { id: 98201, fornitore: 'AGV', data_ordine: oggi, stato: 'aperto', righe: [{ sku: 'ZZC', nome: 'CASCO ZZ', categoria: 'CASCHI', taglia: 'S', colore: 'NERO', qta: 1 }, { sku: 'ZZC', nome: 'CASCO ZZ', categoria: 'CASCHI', taglia: 'XS', colore: 'NERO', qta: 1, arrivata: true }] },
+      ]),
+    }, false);
+    await attendi(80);
+    switchView('magazzino'); setMagReparto('ricambi'); await attendi(80);
+    const inA = document.querySelector('#mag-inventory-table input.mag-in-sku[data-cod="ZZ-A"]');
+    ok(!!inA && inA.value === 'ZZ-A', 'Magazzino: il codice dei ricambi si può scrivere nella tabella (prima era solo testo)');
+
+    let n = nScr();
+    cambiaCodiceMag('ZZ-A', 'zz-b', inA);
+    ok(nScr() === n && /già un articolo con il codice ZZ-B/.test(toast()) && inA.value === 'ZZ-A', 'Codice già usato da un altro articolo: avviso, niente salvato, torna il codice di prima');
+    cambiaCodiceMag('ZZ-A', 'ZZ/A', inA);
+    ok(nScr() === n && /non può contenere/.test(toast()) && inA.value === 'ZZ-A', 'Codice con / o punto: avviso, niente salvato');
+    cambiaCodiceMag('ZZ-A', '   ', inA);
+    ok(nScr() === n && inA.value === 'ZZ-A', 'Codice vuoto: niente salvato');
+    let domanda = ''; const confVero = window.confirm;
+    window.confirm = m => { domanda = m; return false; };
+    cambiaCodiceMag('ZZ-A', 'hf-204', inA);
+    ok(nScr() === n && inA.value === 'ZZ-A' && /da ZZ-A a HF-204/.test(domanda) && /2 lavori/.test(domanda) && /1 riga della lista da ordinare/.test(domanda), 'Chiede conferma dicendo cosa aggiorna (2 lavori, 1 riga della lista); rispondendo no non cambia niente');
+    window.confirm = confVero;
+    cambiaCodiceMag('ZZ-A', 'hf-204', inA); await attendi(60);
+    ok(nScr() === n + 1, 'Cambio del codice: una sola scrittura sul cloud (' + (nScr() - n) + ')');
+    const a = fb.leggi('magazzino/HF-204');
+    ok(fb.leggi('magazzino/ZZ-A') == null && a && a.codice === 'HF-204' && a.giacenza === 5 && a.prezzo_pubblico === 9 && a.nome === 'FILTRO ZZ', 'Articolo con il codice nuovo HF-204: giacenza, prezzi e nome uguali; il vecchio ZZ-A non c\'è più');
+    ok(jj(98001).conto[0].mag_codice === 'HF-204' && jj(98001).conto[1].mag_codice == null && uguali(jj(98001).mag_scalati, { 'HF-204': 2 }) && jj(98002).conto[0].mag_codice === 'HF-204' && jj(98003).conto[0].mag_codice === 'ZZ-B', 'Conti dei lavori (chiuso e aperto) aggiornati al codice nuovo, anche i pezzi già scalati; gli altri lavori non toccati');
+    ok(Object.values(fb.leggi('lista_ordini')).find(x => x.id === 98101).codice === 'HF-204', 'Lista da ordinare: la riga dell\'articolo ha il codice nuovo');
+    ok(/ZZ-A → HF-204/.test(toast()) && !!document.querySelector('#mag-inventory-table input.mag-in-sku[data-cod="HF-204"]'), 'Avviso "Codice cambiato" e tabella aggiornata');
+    ok(_pezziMagConto(jj(98002).conto)['HF-204'] === 1, 'Chiudendo il lavoro aperto si scala l\'articolo con il codice nuovo');
+
+    // Caschi e abbigliamento: SKU del modello
+    setMagReparto('abbigliamento'); await attendi(80);
+    const inC = document.querySelector('#mag-inventory-table input.mag-in-sku[data-cod="ZZC-M-NERO"]');
+    ok(!!inC && inC.value === 'ZZC', 'Abbigliamento: lo SKU si scrive nella tabella come prima');
+    let risposte = [false, false], domande = [];
+    window.confirm = m => { domande.push(m); return risposte.shift(); };
+    n = nScr();
+    cambiaCodiceMag('ZZC-M-NERO', 'zzc2', inC); await attendi(700);
+    ok(nScr() === n && inC.value === 'ZZC' && domande.length === 2 && /3 righe/.test(domande[0]), 'Abbigliamento: chiede se cambiarlo a tutto il modello (3 righe), poi solo alla riga; due no = niente cambiato');
+    risposte = [false, true]; domande = [];
+    cambiaCodiceMag('ZZC-M-BIANCO', 'zzc-b', null); await attendi(700);
+    ok(fb.leggi('magazzino/ZZC-M-BIANCO').sku === 'ZZC-B' && fb.leggi('magazzino/ZZC-M-NERO').sku === 'ZZC', 'Abbigliamento: "solo questa riga" cambia lo SKU di una sola taglia/colore (come prima)');
+    risposte = [true]; domande = [];
+    n = nScr();
+    cambiaCodiceMag('ZZC-M-NERO', 'zzc-new', null); await attendi(60);
+    window.confirm = confVero;
+    ok(nScr() === n + 1 && fb.leggi('magazzino/ZZC-M-NERO').sku === 'ZZC-NEW' && fb.leggi('magazzino/ZZC-L-NERO').sku === 'ZZC-NEW' && fb.leggi('magazzino/ZZC-M-BIANCO').sku === 'ZZC-B' && fb.leggi('magazzino/ZZC-M-NERO').giacenza === 1, 'Abbigliamento: "tutto il modello" cambia lo SKU a tutte le taglie e i colori con lo stesso SKU, in una scrittura (chiave interna uguale)');
+    const oa = Object.values(fb.leggi('ordini_abb')).find(x => x.id === 98201), righeOa = Object.values(oa.righe);
+    ok(Object.values(fb.leggi('lista_ordini')).find(x => x.id === 98102).codice === 'ZZC-NEW' && righeOa[0].sku === 'ZZC-NEW' && righeOa[1].sku === 'ZZC', 'Abbigliamento: aggiornati anche lista da ordinare e ordini futuri (non le righe già arrivate)');
+
+    // Nuovo articolo: un codice con / o punto non si può salvare (Firebase non lo accetta come chiave)
+    setMagReparto('ricambi'); await attendi(40);
+    campo('mag-new-codice', 'ab/12'); campo('mag-new-nome', 'prova'); campo('mag-new-categoria', 'MOTORE');
+    n = nScr();
+    await document.getElementById('mag-new-item-form').onsubmit({ preventDefault() {} });
+    ok(nScr() === n && /non può contenere/.test(toast()), 'Nuovo articolo con / nel codice: avviso chiaro, niente salvato (prima errore del cloud)');
+    campo('mag-new-codice', ''); campo('mag-new-nome', '');
+
+    const pulizia = { db: dbPrima, lista_ordini: loPrima, ordini_abb: oaPrima };
+    ['HF-204', 'ZZ-B', 'ZZC-M-NERO', 'ZZC-L-NERO', 'ZZC-M-BIANCO'].forEach(k => { pulizia['magazzino/' + k] = null; });
+    fb.scritturaRemota(pulizia, false);
+    await attendi(80);
+    switchView('board'); await attendi(50);
+  });
+
   await passo('Fattura elettronica per BlueNext (v238)', async () => {
     // v238 (Fabio: "il programma si interfacci con il programma di fatturazione online in modo tale che ogni volta non debba scrivere
     // una fattura d'accapo"): file XML FatturaPA da caricare in BlueNext (Fatture Emesse → Carica Fatture). collauda.sh controlla

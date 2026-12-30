@@ -11586,7 +11586,8 @@ A presto!`;
                     if (_doppioneVarianteMag(cod, art.taglia, art.colore)) return mostraErrore("Questo articolo c'è già in questa taglia e colore!");
                     art.sku = cod;
                     art.codice = _chiaveVarianteMag(cod, art.taglia, art.colore);
-                } else if (inventarioMag.some(i => i.codice === cod)) return mostraErrore("SKU già presente!");
+                } else if (_MAG_COD_VIETATI.test(cod)) return mostraErrore("Il codice non può contenere . # $ [ ] /");
+                else if (inventarioMag.some(i => i.codice === cod)) return mostraErrore("SKU già presente!");
                 try {
                     await magSave(art.codice, art);
                     if (abb) _prontoPerAltraTaglia();
@@ -12454,11 +12455,11 @@ A presto!`;
 
                     tr.innerHTML = `
                         <td style="padding:12px 14px; white-space:nowrap;">
-                            ${abb ? `<input type="text" value="${htmlEsc(_skuMag(item))}" aria-label="Codice SKU" class="mag-in-sku" title="SKU del modello (uguale per tutte le taglie)"
+                            <input type="text" value="${htmlEsc(_skuMag(item))}" data-cod="${htmlEsc(item.codice)}" aria-label="Codice SKU" class="mag-in-sku" title="${abb ? 'SKU del modello (uguale per tutte le taglie): clicca per cambiarlo' : 'Codice SKU: clicca per cambiarlo'}"
                                 style="width:100%; font-family:monospace; font-size:1rem; color:#1e293b; font-weight:800; letter-spacing:0.3px; background:transparent; border:none; padding:2px 4px; border-radius:6px;"
                                 onfocus="this.style.background='#f8fafc'; this.style.outline='2px solid var(--info)';"
-                                onblur="this.style.background='transparent'; this.style.outline='none'; modificaArticoloMag('${cod}','sku',this.value)">`
-                            : `<span style="font-family:monospace; font-size:1rem; color:#1e293b; font-weight:800; letter-spacing:0.3px;">${item.codice}</span>`}
+                                onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}else if(event.key==='Escape'){this.value=this.defaultValue;this.blur();}"
+                                onblur="this.style.background='transparent'; this.style.outline='none'; cambiaCodiceMag(this.dataset.cod, this.value, this)">
                         </td>
                         <td style="padding:12px 14px;">
                             <input type="text" value="${safe(item.nome)}"
@@ -12613,6 +12614,68 @@ A presto!`;
             if (confirm(`Eliminare ${it ? _skuMag(it) + ' ' + _nomeArticoloMag(it) : cod} definitivamente dal magazzino?`)) {
                 try { await magDelete(cod); } catch(e) { mostraErrore("Errore: " + e.message); }
             }
+        }
+
+        // ── Cambio del codice SKU di un articolo già presente (v240, Fabio: "devo poter modificare i codici sku del magazzino degli
+        // articoli già presenti"). Ricambi: il codice è la chiave (/magazzino/{codice}, mag_codice nei conti, mag_scalati, lista da
+        // ordinare): cambiarlo sposta l'articolo e aggiorna lavori e lista in un'unica scrittura. Caschi e abbigliamento: lo SKU è un
+        // campo (la chiave interna resta); si può cambiare a tutto il modello (stesso SKU), anche nella lista da ordinare e negli ordini futuri.
+        const _MAG_COD_VIETATI = /[.#$\[\]\/]/;
+        function _fermaSalvataggiMag(codice) {
+            Object.keys(_magDebounceTimers).filter(k => k.startsWith(codice + '_')).forEach(k => { clearTimeout(_magDebounceTimers[k]); delete _magDebounceTimers[k]; });
+        }
+        function cambiaCodiceMag(vecchio, nuovoTesto, input) {
+            const it = inventarioMag.find(i => i.codice === vecchio);
+            if (!it) return;
+            const abb = isMagAbb(it), prima = abb ? _skuMag(it) : it.codice, nuovo = String(nuovoTesto || '').toUpperCase().trim();
+            const ripristina = () => { if (input) input.value = prima; };
+            if (nuovo === prima) { ripristina(); return; }
+            if (!nuovo) { ripristina(); return mostraErrore('Il codice non può restare vuoto.'); }
+            if (abb) return _cambiaSkuModelloAbb(it, prima, nuovo, ripristina);
+            if (_MAG_COD_VIETATI.test(nuovo)) { ripristina(); return mostraErrore('Il codice non può contenere . # $ [ ] /'); }
+            const altro = inventarioMag.find(i => i !== it && (i.codice === nuovo || _up(_skuMag(i)) === _up(nuovo)));
+            if (altro) { ripristina(); return mostraErrore(`C'è già un articolo con il codice ${nuovo} (${altro.nome || ''}): scegli un altro codice.`); }
+            const lavori = db.filter(j => j && (_listaJob(j.conto).some(c => c && c.mag_codice === vecchio) || (j.mag_scalati && j.mag_scalati[vecchio] != null)));
+            const lista = listaOrdiniMag.filter(x => x && !isMagAbb(x) && _up(x.codice) === _up(vecchio));
+            const dove = [lavori.length ? (lavori.length === 1 ? '1 lavoro che lo usa nel conto' : `${lavori.length} lavori che lo usano nel conto`) : '', lista.length ? (lista.length === 1 ? '1 riga della lista da ordinare' : `${lista.length} righe della lista da ordinare`) : ''].filter(Boolean);
+            if (!confirm(`Cambiare il codice di ${it.nome || 'questo articolo'} da ${vecchio} a ${nuovo}?\n\nGiacenza, prezzi e scorta restano uguali.${dove.length ? '\nSi aggiornano anche: ' + dove.join(' e ') + '.' : ''}`)) { ripristina(); return; }
+            if (!_puoSalvare('db', 'magazzino', 'lista_ordini')) { ripristina(); return; }
+            _fermaSalvataggiMag(vecchio);
+            const art = Object.assign({}, it, { codice: nuovo });
+            if (it.sku != null) art.sku = nuovo;
+            Object.assign(it, art);
+            lavori.forEach(j => {
+                j.conto = _listaJob(j.conto).map(c => c && c.mag_codice === vecchio ? Object.assign({}, c, { mag_codice: nuovo }) : c);
+                if (j.mag_scalati && j.mag_scalati[vecchio] != null) { const m = Object.assign({}, j.mag_scalati); m[nuovo] = (m[nuovo] || 0) + m[vecchio]; delete m[vecchio]; j.mag_scalati = m; }
+            });
+            lista.forEach(x => { x.codice = nuovo; });
+            const u = { ['magazzino/' + vecchio]: null, ['magazzino/' + nuovo]: art };
+            if (lista.length) _diffSezione('lista_ordini', listaOrdiniMag, u);
+            _salvaSezioni([['db', db]], u);
+            renderAllMag();
+            mostraToast(`✅ Codice cambiato: ${vecchio} → ${nuovo}`);
+        }
+        function _cambiaSkuModelloAbb(it, prima, nuovo, ripristina) {
+            const stessi = inventarioMag.filter(i => i !== it && isMagAbb(i) && _up(_skuMag(i)) === _up(prima));
+            if (!stessi.length) { modificaArticoloMag(it.codice, 'sku', nuovo); return; }
+            const tutti = confirm(`Lo SKU ${prima} ce l'hanno ${stessi.length + 1} righe di questo modello (taglie e colori).\n\nCambiarlo da ${prima} a ${nuovo} a tutto il modello?`);
+            if (!tutti) {
+                if (confirm(`Cambiare lo SKU solo a questa riga (${_tagliaColoreMag(it) || it.nome || ''})?`)) modificaArticoloMag(it.codice, 'sku', nuovo);
+                else ripristina();
+                return;
+            }
+            if (!_puoSalvare('magazzino', 'lista_ordini', 'ordini_abb')) { ripristina(); return; }
+            const u = {};
+            [it, ...stessi].forEach(i => { _fermaSalvataggiMag(i.codice); i.sku = nuovo; u['magazzino/' + i.codice] = Object.assign({}, i); });
+            const lista = listaOrdiniMag.filter(x => x && isMagAbb(x) && _up(x.codice) === _up(prima));
+            lista.forEach(x => { x.codice = nuovo; });
+            if (lista.length) _diffSezione('lista_ordini', listaOrdiniMag, u);
+            let righeOrd = 0;
+            ordiniAbbDB.forEach(o => { if (o && o.stato !== 'arrivato') o.righe = _listaJob(o.righe).map(r => { if (r && !r.arrivata && _up(r.sku) === _up(prima)) { righeOrd++; return Object.assign({}, r, { sku: nuovo }); } return r; }); });
+            if (righeOrd) _diffSezione('ordini_abb', ordiniAbbDB, u);
+            _scrivi(u);
+            renderAllMag();
+            mostraToast(`✅ SKU cambiato a tutto il modello: ${prima} → ${nuovo}`);
         }
 
         function esportaExcelMag() {
