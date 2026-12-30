@@ -19,12 +19,12 @@
   const campo = (id, v) => { const e = document.getElementById(id); if (!e) throw new Error('campo mancante ' + id); e.value = v; };
   async function passo(nome, fn) { try { await fn(); } catch (e) { ok(false, nome + ': eccezione ' + (e && e.message)); } }
 
-  for (let i = 0; i < 300 && fb.inAttesa.length < 25; i++) await attendi(20);
+  for (let i = 0; i < 300 && fb.inAttesa.length < 26; i++) await attendi(20);
   await attendi(50);
 
   await passo('Avvio', async () => {
     ok(document.getElementById('app-shell').style.display === 'flex', 'Avvio: accesso simulato, gestionale visibile');
-    ok(fb.inAttesa.length === 25, 'Avvio: tutte le 25 sezioni in ascolto (' + fb.inAttesa.length + ')');
+    ok(fb.inAttesa.length === 26, 'Avvio: tutte le 26 sezioni in ascolto (' + fb.inAttesa.length + ')');
     ok(ovVisibile() && ovTitolo() === 'Caricamento dati…', 'Avvio: pannello "Caricamento dati…" finché i dati non arrivano');
     const n = nScr(), a = fb.alerts.length;
     db.push({ id: 999, cognome: 'PRIMA DEL CARICAMENTO' });
@@ -3506,6 +3506,151 @@
     await attendi(30);
     ok(box.hidden, 'Senza esito il riquadro sparisce');
     try { localStorage.removeItem('mgm_backup_auto_avviso'); } catch (e) {}
+  });
+
+  await passo('Fattura elettronica per BlueNext (v238)', async () => {
+    // v238 (Fabio: "il programma si interfacci con il programma di fatturazione online in modo tale che ogni volta non debba scrivere
+    // una fattura d'accapo"): file XML FatturaPA da caricare in BlueNext (Fatture Emesse → Carica Fatture). collauda.sh controlla
+    // i file scaricati qui con lo schema ufficiale dell'Agenzia delle Entrate.
+    const el = id => document.getElementById(id);
+    const ordinato = o => JSON.stringify(Object.entries(o || {}).sort());
+    const dbPrima = JSON.parse(JSON.stringify(fb.leggi('db'))), billPrima = JSON.parse(JSON.stringify(fb.leggi('billing') || {}));
+    const cfCon = base => [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(c => base + c).find(_cfValido);
+    const CF_OFF = cfCon('BNCGPP75C12H163'), CF_CLI = cfCon('VRDLCU85M01H163');
+    ok(_cfValido('RSSMRA80A01H501U') && !_cfValido('RSSMRA80A01H501X') && _pivaValida('01622620886') && !_pivaValida('01622620887') && _cfValido('01622620886'), 'Controllo di codice fiscale e partita IVA (lettera e cifra di controllo)');
+    ok(_latinoFatt('CERCHIO 17” – ’OK’ €  😀 ok') === 'CERCHIO 17" - \'OK\' EUR ok', 'Testi della fattura: virgolette e trattini sistemati, € → EUR, faccine tolte');
+    const file = {}, scaricaVero = window._scaricaTesto;
+    window._scaricaTesto = (nome, testo) => { file[nome] = testo; };
+    const billZZ = { ragione_sociale: '', cf: CF_CLI, piva: '', indirizzo: 'VIA ROMA 1', cap: '97100', citta: 'RAGUSA', provincia: 'RG', email: 'x@y.it', pec: '' };
+    fb.scritturaRemota({
+      db: Object.values(dbPrima).concat([
+        { id: 97101, stato: 'done', data: oggi, data_chiusura: oggi, cognome: 'ZZFATT', nome: 'LUCA', tel: '3331115555', marca: 'HONDA', modello: 'SH 125', targa: 'FT97101', km: '15000', clientId: 'c-zzfatt',
+          conto: [{ desc: 'OLIO MOTORE', price: 54, qty: 1, iva: 22 }, { desc: 'F.OLIO', price: 20, qty: 1, iva: 22 }, { desc: 'LAVORO', price: 50, qty: 1, iva: 22 }], totale_lordo: 124 },
+        { id: 97102, stato: 'archived', data: '2026-11-10', data_chiusura: '2026-11-10', cognome: 'ZZAZIENDA', nome: 'MARIO', marca: 'YAMAHA', modello: 'TMAX', targa: 'FT97102', km: '', clientId: 'c-zzaz',
+          conto: [{ desc: 'PASTIGLIE ’ANT.’ “EBC” – 17" & <FRENI> €  😀', price: 12.2, qty: 3, iva: 22 }, { desc: 'BOLLO', price: 2, qty: 1, iva: 0 }, { desc: 'SCONTO', price: -5, qty: 1, iva: 22 }, { desc: 'MANODOPERA', price: 30, qty: 1.5, iva: 22 }], totale_lordo: 78.6 },
+      ]),
+      billing: Object.assign({}, billPrima, {
+        'c-zzfatt': billZZ,
+        'c-zzaz': { ragione_sociale: 'OFFICINA ZZ & C. SRL', cf: '', piva: '12345678903', indirizzo: 'VIA ETNA 5', cap: '95100', citta: 'CATANIA', provincia: 'CT', email: '', pec: 'abc1234' },
+      }),
+    }, false);
+    await attendi(80);
+
+    switchView('board'); await attendi(300);
+    ok(el('view-board').innerHTML.includes('apriFattura(97101)'), 'Bacheca: "🧾 Fattura elettronica" nel menu ⋯ della moto pronta');
+    const aperta = db.find(j => j.stato === 'doing');
+    apriFattura(aperta.id); await attendi(20);
+    ok(el('modal-fattura').classList.contains('hidden'), 'Fattura: da un lavoro ancora sul ponte non si apre');
+
+    apriFattura(97101); await attendi(30);
+    ok(!el('modal-fattura').classList.contains('hidden'), 'Fattura: la finestra si apre dal lavoro chiuso');
+    ok(el('fatt-officina').open && el('fo_piva').value === '01622620886' && el('fo_denominazione').value === 'MOTO GARAGE MARCELLO DI DI STEFANO FABIO' && el('fo_cf').value === '', 'Fattura: dati dell\'officina già scritti, si apre la parte da completare (codice fiscale)');
+    ok(el('fc_cf').value === CF_CLI && el('fc_cognome').value === 'ZZFATT' && el('fc_nome').value === 'LUCA' && el('fc_indirizzo').value === 'VIA ROMA 1' && el('fc_comune').value === 'RAGUSA', 'Fattura: cliente dai Dati di fatturazione e dalla scheda');
+    ok(el('fatt_moto').value === 'MOTO HONDA SH 125 - TARGA FT97101 - KM 15000', 'Fattura: prima riga con moto, targa e km come la scrive Fabio');
+    ok(el('fatt_data').value === oggi && el('fatt_pag').value === 'MP08' && el('fatt_numero').value === '', 'Fattura: data di oggi, pagamento con carta, numero da scrivere');
+    ok(el('fatt-btn-scarica').disabled && el('fatt-errori').textContent.includes('numero della fattura') && el('fatt-errori').textContent.includes('manca il codice fiscale'), 'Fattura: senza numero e codice fiscale dell\'officina non si scarica');
+    const tt = el('fatt-totali').textContent;
+    ok(tt.includes('101,64') && tt.includes('22,36') && tt.includes('124,00') && !tt.includes('Arrotondamento'), 'Fattura: imponibile 101,64 + IVA 22,36 = 124,00 (Fatture Online dava 123,99)');
+    ok(el('fatt-ultima').textContent.includes('Prima fattura dal gestionale'), 'Fattura: la prima volta invita a guardare l\'ultimo numero in BlueNext');
+    el('fo_cf').value = CF_OFF; el('fatt_numero').value = '219';
+    el('fc_cf').value = CF_CLI.slice(0, 15) + (CF_CLI[15] === 'A' ? 'B' : 'A'); _aggiornaFattura();
+    ok(el('fatt-btn-scarica').disabled && el('fatt-errori').textContent.includes('codice fiscale del cliente non è giusto'), 'Fattura: codice fiscale del cliente sbagliato → avviso, niente file');
+    el('fc_cf').value = CF_CLI; el('fc_cap').value = '971'; _aggiornaFattura();
+    ok(el('fatt-errori').textContent.includes('CAP del cliente'), 'Fattura: CAP sbagliato → avviso');
+    el('fc_cap').value = '97100'; el('fatt_data').value = '2099-01-01'; _aggiornaFattura();
+    ok(el('fatt-errori').textContent.includes('futuro'), 'Fattura: data nel futuro → avviso');
+    el('fatt_data').value = oggi; el('fc_cognome').value = ''; _aggiornaFattura();
+    ok(el('fatt-errori').textContent.includes('cognome e nome'), 'Fattura: privato senza cognome → avviso');
+    el('fc_cognome').value = 'ZZFATT'; _aggiornaFattura();
+    ok(!el('fatt-btn-scarica').disabled && el('fatt-errori').textContent === '', 'Fattura: dati completi, si può scaricare');
+
+    const n = nScr();
+    scaricaFattura(); await attendi(60);
+    const prog1 = ((+oggi.slice(0, 4) % 36).toString(36) + (219).toString(36).padStart(3, '0')).toUpperCase(), nome1 = 'IT01622620886_' + prog1 + '0.xml', x1 = file[nome1] || '';
+    ok(!!x1, 'Fattura: scaricato il file ' + nome1 + ' (nome come vuole l\'Agenzia: partita IVA e progressivo)');
+    ok(x1.includes('<Numero>219</Numero>') && x1.includes('<Data>' + oggi + '</Data>') && x1.includes('<TipoDocumento>TD01</TipoDocumento>') && x1.includes('<CodiceDestinatario>0000000</CodiceDestinatario>') && x1.includes('<CodiceFiscale>' + CF_CLI + '</CodiceFiscale>') && x1.includes('<Nome>LUCA</Nome><Cognome>ZZFATT</Cognome>'), 'XML: fattura N. 219 di oggi, cliente privato con codice destinatario 0000000');
+    ok(x1.includes('<IdFiscaleIVA><IdPaese>IT</IdPaese><IdCodice>01622620886</IdCodice></IdFiscaleIVA><CodiceFiscale>' + CF_OFF + '</CodiceFiscale>') && x1.includes('<RegimeFiscale>RF01</RegimeFiscale>') && x1.includes('<Indirizzo>ZONA INDUSTRIALE FASE 1 VIALE TRE</Indirizzo><NumeroCivico>4</NumeroCivico><CAP>97100</CAP><Comune>RAGUSA</Comune><Provincia>RG</Provincia>'), 'XML: dati dell\'officina come nelle fatture di BlueNext');
+    ok(x1.includes('<ImponibileImporto>101.64</ImponibileImporto><Imposta>22.36</Imposta><EsigibilitaIVA>I</EsigibilitaIVA>') && x1.includes('<ImportoTotaleDocumento>124.00</ImportoTotaleDocumento>') && !x1.includes('<Arrotondamento>'), 'XML: riepilogo 101,64 + 22,36 = totale 124,00');
+    const pt = [...x1.matchAll(/<PrezzoTotale>([-\d.]+)<\/PrezzoTotale>/g)].map(m => +m[1]);
+    ok(pt.length === 4 && pt[0] === 0 && Math.abs(pt.reduce((s, v) => s + v, 0) - 101.64) < 0.001 && x1.includes('<Descrizione>MOTO HONDA SH 125 - TARGA FT97101 - KM 15000</Descrizione>'), 'XML: prima riga moto a prezzo zero, le righe danno esattamente l\'imponibile (' + pt.join(' + ') + ')');
+    ok(x1.includes('<ModalitaPagamento>MP08</ModalitaPagamento>') && x1.includes('<ImportoPagamento>124.00</ImportoPagamento>'), 'XML: pagamento con carta per 124,00');
+    const j1 = recordDi('db', 97101);
+    ok(j1 && j1.fattura && j1.fattura.numero === '219' && j1.fattura.data === oggi && j1.fattura.file === nome1 && j1.fattura.totale === 124 && j1.fattura.invii === 1, 'Fattura: la scheda ricorda numero, data e file');
+    ok(x1.includes('<ProgressivoInvio>' + prog1 + '0</ProgressivoInvio>'), 'XML: progressivo di invio uguale al nome del file');
+    ok(fb.leggi('fatture_impostazioni/officina/cf') === CF_OFF && fb.leggi('fatture_impostazioni/officina/piva') === '01622620886' && fb.leggi('fatture_impostazioni/pagamento') === 'MP08', 'Fattura: dati dell\'officina salvati nel cloud per le prossime');
+    ok(!chiaviDa(n).some(k => k.startsWith('billing')) && ordinato(fb.leggi('billing/c-zzfatt')) === ordinato(billZZ), 'Fattura: dati di fatturazione del cliente non riscritti (non sono cambiati)');
+    ok(el('fatt-gia').textContent === '' && el('fatt-btn-scarica').textContent.includes('Scarica di nuovo'), 'Fattura: appena scaricata niente avviso "già scaricata", il pulsante diventa "Scarica di nuovo"');
+    ok(el('fatt-fatto').textContent.includes('Carica Fatture') && el('fatt-fatto').textContent.includes('Invia fatture all\'Agenzia delle Entrate') && el('fatt-fatto').textContent.includes(nome1), 'Fattura: dopo lo scarico, nome del file e passi da fare in BlueNext');
+    closeModal('modal-fattura');
+    viewHistoryCognome(safeEncode('c-zzfatt')); await attendi(50);
+    ok(el('modal-storico').textContent.includes('Fatt. N. 219'), 'Storico: il pulsante della fattura mostra "Fatt. N. 219"');
+    closeModal('modal-storico');
+    switchView('board'); await attendi(300);
+    ok(el('view-board').textContent.includes('Fattura elettronica · N. 219'), 'Bacheca: nel menu ⋯ "Fattura elettronica · N. 219"');
+    apriFattura(97101); await attendi(20);
+    ok(el('fatt_numero').value === '219' && el('fatt-gia').textContent.includes('già scaricata') && !el('fatt-officina').open, 'Fattura: riaprendola ricorda il numero e avvisa che è già stata scaricata');
+    scaricaFattura(); await attendi(60);
+    const nome1b = 'IT01622620886_' + prog1 + '1.xml';
+    ok(!!file[nome1b] && file[nome1b].includes('<Numero>219</Numero>') && recordDi('db', 97101).fattura.invii === 2, 'Fattura: riscaricata (es. dopo uno scarto) stesso numero ma file con un nome nuovo (' + nome1b + ')');
+    delete file[nome1b];
+    closeModal('modal-fattura');
+
+    // Azienda: partita IVA, codice destinatario, voce senza IVA, sconto, quantità con la virgola, caratteri speciali, numero già usato
+    let domanda = ''; const confVero = window.confirm;
+    window.confirm = m => { domanda = m; return false; };
+    apriFattura(97102); await attendi(20);
+    ok(el('fo_cf').value === CF_OFF && !el('fatt-officina').open, 'Fattura: i dati dell\'officina restano per le fatture successive');
+    ok(el('fatt-ultima').textContent.includes('N. 219') && el('fatt-tipo').textContent.includes('azienda'), 'Fattura: "Ultima fatta dal gestionale: N. 219"; cliente azienda');
+    ok(el('fatt_moto').value === 'MOTO YAMAHA TMAX - TARGA FT97102', 'Fattura: prima riga senza km se mancano');
+    ok(el('fatt-avvisi').textContent.includes('escluse art. 15'), 'Fattura: avviso sulle voci senza IVA');
+    el('fatt_numero').value = '219'; _aggiornaFattura();
+    ok(el('fatt-avvisi').textContent.includes('già stato usato'), 'Fattura: numero già usato dal gestionale → avviso');
+    scaricaFattura(); await attendi(30);
+    ok(/già stato usato/.test(domanda) && Object.keys(file).length === 1, 'Fattura: con lo stesso numero chiede conferma; rispondendo no non scarica niente');
+    window.confirm = confVero;
+    el('fatt_numero').value = '220'; el('fatt_pag').value = 'MP05'; _aggiornaFattura();
+    scaricaFattura(); await attendi(60);
+    const nome2 = Object.keys(file).find(k => k !== nome1), x2 = file[nome2] || '';
+    ok(x2.includes('<IdFiscaleIVA><IdPaese>IT</IdPaese><IdCodice>12345678903</IdCodice></IdFiscaleIVA><Anagrafica><Denominazione>OFFICINA ZZ &amp; C. SRL</Denominazione>') && x2.includes('<CodiceDestinatario>ABC1234</CodiceDestinatario>'), 'XML azienda: partita IVA, ragione sociale (con &), codice destinatario');
+    ok(x2.includes('<Descrizione>PASTIGLIE &apos;ANT.&apos; &quot;EBC&quot; - 17&quot; &amp; &lt;FRENI&gt; EUR</Descrizione>'), 'XML: descrizione con virgolette, & e < scritta bene');
+    ok(x2.includes('<Quantita>3.00</Quantita><PrezzoUnitario>10.00</PrezzoUnitario><PrezzoTotale>30.00</PrezzoTotale>'), 'XML: quantità e prezzo unitario senza IVA (3 × 10,00)');
+    ok(x2.includes('<PrezzoUnitario>-4.10</PrezzoUnitario><PrezzoTotale>-4.10</PrezzoTotale>'), 'XML: sconto come riga negativa');
+    ok(x2.includes('<Quantita>1.50</Quantita><PrezzoUnitario>24.59333333</PrezzoUnitario><PrezzoTotale>36.89</PrezzoTotale>'), 'XML: quantità con la virgola, prezzo unitario con più decimali');
+    ok(x2.includes('<AliquotaIVA>0.00</AliquotaIVA><Natura>N1</Natura>') && x2.includes('<RiferimentoNormativo>Escluse ex art. 15 DPR 633/72</RiferimentoNormativo>'), 'XML: voce senza IVA come esclusa art. 15 (N1)');
+    ok(x2.includes('<ImponibileImporto>62.79</ImponibileImporto><Imposta>13.81</Imposta>') && x2.includes('<ImponibileImporto>2.00</ImponibileImporto><Imposta>0.00</Imposta>') && x2.includes('<ImportoTotaleDocumento>78.60</ImportoTotaleDocumento>'), 'XML: riepilogo per aliquota e totale 78,60 come il conto');
+    ok(x2.includes('<ModalitaPagamento>MP05</ModalitaPagamento>') && x2.includes('<Data>' + oggi + '</Data>'), 'XML: pagamento con bonifico');
+    ok(fb.leggi('billing/c-zzaz').pec === 'ABC1234' && fb.leggi('billing/c-zzaz').ragione_sociale === 'OFFICINA ZZ & C. SRL' && fb.leggi('fatture_impostazioni/pagamento') === 'MP05', 'Fattura: codice destinatario salvato in maiuscolo nei dati del cliente; ricorda l\'ultimo pagamento scelto');
+    // Un totale che non si divide esattamente in imponibile + IVA: 1 centesimo in <Arrotondamento>
+    let Lx = 0;
+    for (let c = 100; c < 2000 && !Lx; c++) if (_calcolaFatt([{ desc: 'X', qty: 1, lordo: c / 100, iva: 22 }]).arrot) Lx = c / 100;
+    const d3 = _leggiFattura(); d3.numero = '221'; d3.pag = '';
+    const c3 = _calcolaFatt([{ desc: 'PROVA ARROTONDAMENTO', qty: 2, lordo: Lx, iva: 22 }]), r3 = _xmlFattura(null, d3, c3);
+    file[r3.nome] = r3.xml;
+    ok(Lx > 0 && r3.xml.includes('<Arrotondamento>') && r3.xml.includes('<ImportoTotaleDocumento>' + Lx.toFixed(2) + '</ImportoTotaleDocumento>') && !r3.xml.includes('<DatiPagamento>'), 'XML: totale di ' + Lx + ' € con 1 centesimo di arrotondamento; senza pagamento indicato niente DatiPagamento');
+    closeModal('modal-fattura');
+
+    // Conti dell'IVA: imposta sempre = imponibile × aliquota arrotondata, la fattura torna sempre con il conto
+    let sbagli = 0, arrotondati = 0;
+    for (const al of [22, 10, 4]) for (let c = 1; c <= 30000; c++) {
+      const L = c / 100, r = _calcolaFatt([{ desc: 'X', qty: 1, lordo: L, iva: al }]), g = r.riep[0];
+      if (g.imposta !== _tondo(g.imp * al / 100) || Math.abs(_tondo(g.imp + g.imposta + r.arrot) - L) > 0.0001 || Math.abs(r.arrot) > 0.0101 || r.righe[0].imp !== g.imp) sbagli++;
+      if (r.arrot) arrotondati++;
+    }
+    ok(sbagli === 0, 'Conti dell\'IVA: da 0,01 a 300 € (22, 10 e 4%) l\'IVA è sempre imponibile × aliquota e la fattura torna con il conto (' + sbagli + ' sbagliati, ' + arrotondati + ' su 90000 con 1 centesimo di arrotondamento)');
+    let righeOk = true;
+    for (let t = 0; t < 300; t++) {
+      const rr = Array.from({ length: 1 + (t % 7) }, (_, i) => ({ desc: 'R' + i, qty: 1 + (i % 3), lordo: _tondo(((t * 37 + i * 101) % 9000) / 100 + 0.01) * (i === 5 ? -1 : 1), iva: i % 4 === 3 ? 10 : 22 }));
+      const r = _calcolaFatt(rr);
+      r.riep.forEach(g => { const s = _tondo(r.righe.filter(x => x.iva === g.al).reduce((a, x) => a + x.imp, 0)); if (Math.abs(s - g.imp) > 0.001) righeOk = false; });
+      if (Math.abs(_tondo(r.riep.reduce((a, g) => a + g.imp + g.imposta, 0) + r.arrot) - r.totale) > 0.001) righeOk = false;
+    }
+    ok(righeOk, 'Conti dell\'IVA: con più righe, sconti e due aliquote le righe danno esattamente l\'imponibile di ogni aliquota');
+    ok(BACKUP_ALTRE.includes('fatture_impostazioni') && SEZIONI_OFFLINE.has('fatture_impostazioni'), 'Dati dell\'officina per le fatture: nel backup e modificabili anche senza internet');
+
+    window._scaricaTesto = scaricaVero;
+    document.getElementById('e2e-fatture').textContent = JSON.stringify(file);
+    fb.scritturaRemota({ db: dbPrima, billing: billPrima, fatture_impostazioni: null }, false);
+    await attendi(80);
   });
 
   await passo('Senza internet', async () => {

@@ -635,6 +635,32 @@
 .p-qty::-webkit-inner-spin-button, .p-qty::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
 .r-qty::-webkit-inner-spin-button, .r-qty::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
 /* v237: esito del backup automatico notturno, sotto «💾 Backup» nel menu */
+/* Fattura elettronica per BlueNext (v238) */
+#modal-fattura .fatt-sez { border: 1px solid #334155; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: rgba(0,0,0,0.18); }
+#modal-fattura .fatt-titolo { font-weight: 800; color: #fbbf24; margin-bottom: 8px; font-size: 0.92rem; }
+#modal-fattura details.fatt-sez > summary { margin-bottom: 0; }
+#modal-fattura details.fatt-sez[open] > summary { margin-bottom: 8px; }
+#modal-fattura .fatt-griglia { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+#modal-fattura .fatt-griglia.fatt-g3 { grid-template-columns: 1fr 1fr 1.3fr; }
+#modal-fattura .fatt-largo { grid-column: 1 / -1; }
+#modal-fattura .fatt-cap { display: grid; grid-template-columns: 90px 1fr 70px; gap: 8px 10px; }
+#modal-fattura input, #modal-fattura select { margin: 0; }
+#modal-fattura .fatt-nota { color: var(--muted); font-size: 0.8rem; margin-top: 6px; line-height: 1.4; }
+.fatt-tab { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.fatt-tab th { text-align: left; color: var(--muted); font-size: 0.72rem; font-weight: 700; border-bottom: 1px solid #334155; padding: 4px 6px; white-space: nowrap; }
+.fatt-tab td { padding: 5px 6px; border-bottom: 1px dashed #334155; vertical-align: top; }
+.fatt-tab .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fatt-tab tr.fatt-moto td { color: var(--muted); font-style: italic; }
+.fatt-totali { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: flex-end; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.fatt-totali b { color: white; }
+.fatt-box { border-radius: 10px; padding: 9px 12px; margin-bottom: 10px; line-height: 1.45; font-size: 0.88rem; }
+.fatt-box.errori { border: 1px solid #ef4444; background: rgba(239,68,68,0.1); color: #fecaca; }
+.fatt-box.avvisi { border: 1px solid #f59e0b; background: rgba(245,158,11,0.1); color: #fde68a; }
+.fatt-box.fatto { border: 1px solid #22c55e; background: rgba(34,197,94,0.1); color: #bbf7d0; }
+.fatt-box.gia { border: 1px solid #38bdf8; background: rgba(56,189,248,0.08); color: #bae6fd; }
+.fatt-box ul { margin: 4px 0 0 18px; padding: 0; }
+#fatt-btn-scarica:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (max-width: 768px) { #modal-fattura .fatt-griglia, #modal-fattura .fatt-griglia.fatt-g3 { grid-template-columns: 1fr; } }
 .backup-auto { margin: -2px 10px 6px 14px; padding: 5px 9px; border-radius: 6px; font-size: 0.72rem; line-height: 1.35; color: #86efac; background: rgba(34,197,94,0.09); }
 .backup-auto span { color: var(--muted); }
 .backup-auto.allarme { color: #fecaca; background: rgba(220,38,38,0.25); font-weight: 700; }
@@ -2518,6 +2544,71 @@
         </div>
     </div>
 
+    <!-- Fattura elettronica per BlueNext (v238): file XML da caricare in Fatture Emesse → Carica Fatture -->
+    <div id="modal-fattura" class="modal hidden no-print" style="z-index:10002;" oninput="_aggiornaFattura()" onchange="_aggiornaFattura()">
+        <div class="modal-content" style="max-width:820px;">
+            <h2 style="color:#fbbf24; margin:0 0 4px;">🧾 Fattura elettronica</h2>
+            <div id="fatt-chi" style="color:var(--muted); margin-bottom:10px; line-height:1.45;"></div>
+            <div id="fatt-gia"></div>
+            <div class="fatt-sez">
+                <div class="fatt-titolo">Fattura</div>
+                <div class="fatt-griglia fatt-g3">
+                    <div><label for="fatt_numero">Numero *</label><input id="fatt_numero" autocomplete="off" placeholder="Es. 219"></div>
+                    <div><label for="fatt_data">Data *</label><input id="fatt_data" type="date"></div>
+                    <div><label for="fatt_pag">Pagamento</label><select id="fatt_pag"><option value="MP08">Carta / Bancomat (POS)</option><option value="MP01">Contanti</option><option value="MP05">Bonifico</option><option value="MP02">Assegno</option><option value="">Non indicarlo</option></select></div>
+                </div>
+                <div id="fatt-ultima" class="fatt-nota"></div>
+            </div>
+            <div class="fatt-sez">
+                <div class="fatt-titolo">Cliente <span id="fatt-tipo" style="color:var(--muted); font-weight:600;"></span></div>
+                <div class="fatt-griglia">
+                    <div><label for="fc_cognome">Cognome</label><input id="fc_cognome" autocomplete="off"></div>
+                    <div><label for="fc_nome">Nome</label><input id="fc_nome" autocomplete="off"></div>
+                    <div class="fatt-largo"><label for="fc_ragione">Ragione sociale (solo se è un'azienda)</label><input id="fc_ragione" autocomplete="off"></div>
+                    <div><label for="fc_cf">Codice fiscale</label><input id="fc_cf" autocomplete="off"></div>
+                    <div><label for="fc_piva">Partita IVA (solo se è un'azienda)</label><input id="fc_piva" inputmode="numeric" autocomplete="off"></div>
+                    <div class="fatt-largo"><label for="fc_indirizzo">Indirizzo (via e numero) *</label><input id="fc_indirizzo" autocomplete="off"></div>
+                    <div class="fatt-largo fatt-cap">
+                        <div><label for="fc_cap">CAP *</label><input id="fc_cap" inputmode="numeric" autocomplete="off" maxlength="5"></div>
+                        <div><label for="fc_comune">Comune *</label><input id="fc_comune" autocomplete="off"></div>
+                        <div><label for="fc_prov">Prov.</label><input id="fc_prov" autocomplete="off" maxlength="2" placeholder="RG"></div>
+                    </div>
+                    <div class="fatt-largo"><label for="fc_dest">Codice destinatario o PEC (solo se il cliente li ha)</label><input id="fc_dest" autocomplete="off" style="text-transform:none;" placeholder="Vuoto per i privati"></div>
+                </div>
+                <div class="fatt-nota">Quello che scrivi qui resta nei Dati di fatturazione del cliente per la prossima volta.</div>
+            </div>
+            <div class="fatt-sez">
+                <div class="fatt-titolo">Voci (dal conto)</div>
+                <label for="fatt_moto">Prima riga a prezzo zero (moto, targa, km): cancellala se non la vuoi</label>
+                <input id="fatt_moto" autocomplete="off" style="margin-bottom:8px;">
+                <div id="fatt-righe" style="overflow-x:auto;"></div>
+                <div id="fatt-totali" class="fatt-totali"></div>
+            </div>
+            <details id="fatt-officina" class="fatt-sez">
+                <summary class="fatt-titolo" style="cursor:pointer;">⚙️ Dati dell'officina (si scrivono una volta sola)</summary>
+                <div class="fatt-griglia">
+                    <div class="fatt-largo"><label for="fo_denominazione">Ragione sociale *</label><input id="fo_denominazione" autocomplete="off"></div>
+                    <div><label for="fo_piva">Partita IVA *</label><input id="fo_piva" inputmode="numeric" autocomplete="off"></div>
+                    <div><label for="fo_cf">Codice fiscale *</label><input id="fo_cf" autocomplete="off" placeholder="Quello delle tue fatture"></div>
+                    <div><label for="fo_indirizzo">Indirizzo *</label><input id="fo_indirizzo" autocomplete="off"></div>
+                    <div><label for="fo_civico">Numero civico</label><input id="fo_civico" autocomplete="off"></div>
+                    <div class="fatt-largo fatt-cap">
+                        <div><label for="fo_cap">CAP *</label><input id="fo_cap" inputmode="numeric" autocomplete="off" maxlength="5"></div>
+                        <div><label for="fo_comune">Comune *</label><input id="fo_comune" autocomplete="off"></div>
+                        <div><label for="fo_provincia">Prov.</label><input id="fo_provincia" autocomplete="off" maxlength="2"></div>
+                    </div>
+                    <div><label for="fo_telefono">Telefono</label><input id="fo_telefono" inputmode="tel" autocomplete="off"></div>
+                    <div><label for="fo_email">Email</label><input id="fo_email" autocomplete="off" style="text-transform:none;"></div>
+                </div>
+                <div class="fatt-nota">Regime fiscale ordinario (RF01), come nelle fatture che fai in Fatture Online.</div>
+            </details>
+            <div id="fatt-avvisi"></div>
+            <div id="fatt-errori"></div>
+            <div id="fatt-fatto"></div>
+            <div class="flex-row mt-15"><button type="button" class="btn btn-dark" style="flex:1;" onclick="closeModal('modal-fattura')">Chiudi</button><button type="button" id="fatt-btn-scarica" class="btn" style="flex:1.6; background:#f59e0b; color:black; font-weight:800;" onclick="scaricaFattura()">⬇️ Scarica la fattura per BlueNext</button></div>
+        </div>
+    </div>
+
     <!-- Lavoro passato (v233): lavori fatti prima del gestionale, per lo Storico e il Passaporto -->
     <div id="modal-lavoro-passato" class="modal hidden no-print" style="z-index:10001;">
         <div class="modal-content" style="max-width:640px;">
@@ -3093,6 +3184,7 @@
 
             // v237: esito del backup automatico notturno (lo scrive lo script Google, il gestionale lo legge soltanto)
             _ascolta('/backup_info', (snap) => { backupInfo = snap.val() || null; aggiornaBackupAuto(); });
+            _ascolta('/fatture_impostazioni', (snap) => { _segnaCaricato('fatture_impostazioni'); fattImpostazioni = snap.val() || {}; });
             if (!_timerBackupAuto) _timerBackupAuto = setInterval(aggiornaBackupAuto, 30 * 60000);
 
         } // fine initFirebaseListeners
@@ -3146,7 +3238,7 @@
         // della rete, anche dopo aver chiuso il browser. Stessa voce cambiata su due dispositivi: vale l'ultima inviata.
         // =====================================================================
         const SEZIONI_OFFLINE = new Set(['db', 'agenda', 'tagliandi', 'schede_tecniche', 'marche_extra',
-            'ledger', 'ordini', 'lista_ordini', 'rubrica', 'note', 'billing', 'scadenze', 'lista_attesa', 'moto_usate', 'periti', 'vendite', 'garanzie', 'ordini_abb', 'magazzino', 'casse_chat']);   // v220: passo 3 (v223: chat)
+            'ledger', 'ordini', 'lista_ordini', 'rubrica', 'note', 'billing', 'scadenze', 'lista_attesa', 'moto_usate', 'periti', 'vendite', 'garanzie', 'ordini_abb', 'magazzino', 'casse_chat', 'fatture_impostazioni']);   // v220: passo 3 (v223: chat, v238: dati dell'officina per le fatture)
         const _locale = { idb: null, pronto: null, specchio: {}, ascolti: {}, dalServer: new Set(), coda: [], inCopia: false, aggiornato: 0, timer: {}, avvisaInvio: false };
         function _apriArchivioLocale() {
             if (_locale.pronto) return _locale.pronto;
@@ -4806,8 +4898,8 @@
         // =====================================================================
         // Backup manuale: le sezioni principali (come prima, così i vecchi file restano ripristinabili)
         // più tutte le altre lette dal cloud così come sono. Restano fuori solo i file dei libretti (pesanti).
-        const BACKUP_ALTRE = ['billing', 'scadenze', 'tagliandi', 'lista_attesa', 'moto_usate', 'ordini_abb', 'garanzie', 'vendite', 'periti', 'libretti_info', 'storico_casse', 'passaporti_idx', 'passaporti', 'marche_extra', 'schede_tecniche', 'casse_chat', 'casse_codici'];
-        const BACKUP_NOMI = { casse_chat: 'Messaggi con i collaboratori', casse_codici: 'Link delle casse dei collaboratori', db: 'Lavori, preventivi e clienti', agenda: 'Agenda', ledger: 'Casse dei collaboratori', ordini: 'Ordini ricambi', rubrica: 'Rubrica', note: 'Appunti rapidi', magazzino: 'Magazzino', lista_ordini: 'Lista da ordinare (magazzino)', billing: 'Dati di fatturazione', scadenze: 'Scadenzario', tagliandi: 'Tagliandi', lista_attesa: 'Lista attesa moto', moto_usate: 'Moto usate', ordini_abb: 'Ordini futuri abbigliamento', garanzie: 'Garanzie', vendite: 'Vendite', periti: 'Periti', libretti_info: 'Elenco dei libretti', storico_casse: 'Archivio delle casse', passaporti_idx: 'Passaporti delle moto', passaporti: 'Pagine online dei passaporti' };
+        const BACKUP_ALTRE = ['billing', 'scadenze', 'tagliandi', 'lista_attesa', 'moto_usate', 'ordini_abb', 'garanzie', 'vendite', 'periti', 'libretti_info', 'storico_casse', 'passaporti_idx', 'passaporti', 'marche_extra', 'schede_tecniche', 'casse_chat', 'casse_codici', 'fatture_impostazioni'];
+        const BACKUP_NOMI = { fatture_impostazioni: 'Dati dell\'officina per le fatture', casse_chat: 'Messaggi con i collaboratori', casse_codici: 'Link delle casse dei collaboratori', db: 'Lavori, preventivi e clienti', agenda: 'Agenda', ledger: 'Casse dei collaboratori', ordini: 'Ordini ricambi', rubrica: 'Rubrica', note: 'Appunti rapidi', magazzino: 'Magazzino', lista_ordini: 'Lista da ordinare (magazzino)', billing: 'Dati di fatturazione', scadenze: 'Scadenzario', tagliandi: 'Tagliandi', lista_attesa: 'Lista attesa moto', moto_usate: 'Moto usate', ordini_abb: 'Ordini futuri abbigliamento', garanzie: 'Garanzie', vendite: 'Vendite', periti: 'Periti', libretti_info: 'Elenco dei libretti', storico_casse: 'Archivio delle casse', passaporti_idx: 'Passaporti delle moto', passaporti: 'Pagine online dei passaporti' };
         function _contaBackup(v) {
             if (v == null || typeof v !== 'object') return '';
             const n = (Array.isArray(v) ? v : Object.values(v)).filter(x => x != null).length;
@@ -7890,6 +7982,7 @@ Moto Garage Marcello — ${MGM_INFO.tel}. A presto! 🏍️`;
                     <button onclick="editJob(${j.id}); chiudiMenuBoard('${menuId}')" style="display:flex; align-items:center; gap:8px; background:transparent; border:none; color:var(--text); padding:9px 14px; width:100%; text-align:left; font-size:0.85rem; cursor:pointer; transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">✏️ Modifica scheda</button>
                     <button onclick="ordinaRicambioPerJob(${j.id}); chiudiMenuBoard('${menuId}')" style="display:flex; align-items:center; gap:8px; background:transparent; border:none; color:#f59e0b; padding:9px 14px; width:100%; text-align:left; font-size:0.85rem; cursor:pointer; transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">📦 Ordina ricambio</button>
                     <button onclick="${printFn}(${j.id}); chiudiMenuBoard('${menuId}')" style="display:flex; align-items:center; gap:8px; background:transparent; border:none; color:var(--text); padding:9px 14px; width:100%; text-align:left; font-size:0.85rem; cursor:pointer; transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">🖨️ Stampa</button>
+                    ${j.stato === 'done' && _listaJob(j.conto).length ? `<button class="fatt-menu" onclick="apriFattura(${j.id}); chiudiMenuBoard('${menuId}')" style="display:flex; align-items:center; gap:8px; background:transparent; border:none; color:#fbbf24; padding:9px 14px; width:100%; text-align:left; font-size:0.85rem; cursor:pointer; transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">🧾 Fattura elettronica${j.fattura && j.fattura.numero ? ` · N. ${htmlEsc(j.fattura.numero)}` : ''}</button>` : ''}
                     ${chiaveTarga(j.targa) ? `<button onclick="apriPassaporto('${safeEncode(chiaveTarga(j.targa))}'); chiudiMenuBoard('${menuId}')" style="display:flex; align-items:center; gap:8px; background:transparent; border:none; color:#34d399; padding:9px 14px; width:100%; text-align:left; font-size:0.85rem; cursor:pointer; transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">🛡️ Passaporto moto</button>` : ''}
                     ${j.stato !== 'done' && _listaJob(j.conto).length ? `<button onclick="printPreconto(${j.id}); chiudiMenuBoard('${menuId}')" style="display:flex; align-items:center; gap:8px; background:transparent; border:none; color:var(--text); padding:9px 14px; width:100%; text-align:left; font-size:0.85rem; cursor:pointer; transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">🖨️ Stampa pre-conto</button>` : ''}
                     <button onclick="moveStatus(${j.id}, 'special'); chiudiMenuBoard('${menuId}')" style="display:flex; align-items:center; gap:8px; background:transparent; border:none; color:#d8b4fe; padding:9px 14px; width:100%; text-align:left; font-size:0.85rem; cursor:pointer; transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">🕰️ Lavori Lunghi</button>
@@ -10113,7 +10206,7 @@ A presto!`;
                 const actionEdit = h.lavoro_passato ? `apriLavoroPassato('${safeKey}', '${safeTarga}', ${h.id})` : isWorking ? `closeModal('modal-storico'); editJob(${h.id});` : `openEditStorico(${h.id}, '${safeTarga}')`;
                 const actionPrint = isWorking ? `printJobSheet(${h.id})` : `printInvoice(${h.id})`;
 
-                return `<div style="padding:15px; background:${bgCol}; border-radius:10px; margin-bottom:15px; border-left:4px solid ${bCol}"><div class="flex-between" style="align-items:flex-start;"><div><b style="color:${bCol}; font-size:1.1rem;">Data: ${formattaData(h.data)}</b><br><span style="color:var(--info); font-size:0.9rem; font-weight:bold;">🏍️ ${htmlEsc(h.marca||'')} ${htmlEsc(h.modello||'')} <span class="targa-badge" style="font-size:0.75rem; padding:1px 4px; margin-left:4px;">${htmlEsc(h.targa)}</span> <span class="km-storico">${_kmStoricoHtml(h)}</span></span></div><div class="flex-row" style="flex-wrap:wrap; justify-content:flex-end;">${riapriBtn}<button class="btn btn-warning w-auto" style="padding:8px; cursor:pointer;" onclick="${actionEdit}">✏️ Modifica</button>${h.lavoro_passato ? '' : `<button class="btn w-auto" style="padding:8px; background:white; color:black; cursor:pointer;" onclick="${actionPrint}">🖨️ Stampa</button>`}<button class="btn w-auto" style="padding:8px; background:transparent; color:var(--accent); border:1px solid var(--accent); cursor:pointer;" onclick="deleteSingleHistoryCognome(${h.id}, '${safeKey}')">🗑️ Elimina</button></div></div>${previewHtml}</div>`;
+                return `<div style="padding:15px; background:${bgCol}; border-radius:10px; margin-bottom:15px; border-left:4px solid ${bCol}"><div class="flex-between" style="align-items:flex-start;"><div><b style="color:${bCol}; font-size:1.1rem;">Data: ${formattaData(h.data)}</b><br><span style="color:var(--info); font-size:0.9rem; font-weight:bold;">🏍️ ${htmlEsc(h.marca||'')} ${htmlEsc(h.modello||'')} <span class="targa-badge" style="font-size:0.75rem; padding:1px 4px; margin-left:4px;">${htmlEsc(h.targa)}</span> <span class="km-storico">${_kmStoricoHtml(h)}</span></span></div><div class="flex-row" style="flex-wrap:wrap; justify-content:flex-end;">${riapriBtn}<button class="btn btn-warning w-auto" style="padding:8px; cursor:pointer;" onclick="${actionEdit}">✏️ Modifica</button>${h.lavoro_passato ? '' : `<button class="btn w-auto" style="padding:8px; background:white; color:black; cursor:pointer;" onclick="${actionPrint}">🖨️ Stampa</button>`}${!isWorking && !h.lavoro_passato && ['done', 'archived'].includes(h.stato) && _listaJob(h.conto).length ? `<button class="btn w-auto fatt-btn" style="padding:8px; background:transparent; color:#fbbf24; border:1px solid #f59e0b; cursor:pointer;" onclick="apriFattura(${h.id})" title="Fattura elettronica da caricare in BlueNext">🧾 ${h.fattura && h.fattura.numero ? 'Fatt. N. ' + htmlEsc(h.fattura.numero) : 'Fattura'}</button>` : ''}<button class="btn w-auto" style="padding:8px; background:transparent; color:var(--accent); border:1px solid var(--accent); cursor:pointer;" onclick="deleteSingleHistoryCognome(${h.id}, '${safeKey}')">🗑️ Elimina</button></div></div>${previewHtml}</div>`;
             }).join('') || "Nessun intervento."; 
             const _tutti = getJobsByClientId(clientId);
             const _ord = _ordiniDelCliente(clientId, _fj.cognome, _fj.nome, _tutti.map(j => j.targa), _tutti.map(j => j.id)).filter(o => o.stato !== 'consegnato');
@@ -11003,6 +11096,271 @@ A presto!`;
             if (!j) return;
             _stampaInArea(_htmlPreconto(j, _listaJob(j.conto), _listaJob(j.acconti)));
         }
+        // ── Fattura elettronica per BlueNext (v238, Fabio: "il programma si interfacci con il programma di fatturazione online in modo
+        // tale che ogni volta non debba scrivere una fattura d'accapo"). Fabio usa il Portale dei Servizi BlueNext dello studio del
+        // commercialista (Fatture Online per scriverle a mano): nessun collegamento automatico, ma il Portale accetta il file XML FatturaPA
+        // (FPR12) fatto da altri programmi: Fatture Emesse → Seleziona Funzioni → Carica Fatture → "Fatture B2B" + spunta
+        // "Invia fatture all'Agenzia delle Entrate" → Conferma (l'invio parte solo mentre si carica; la voce va abilitata dallo studio).
+        // Scelte di Fabio: numero scritto da lui ogni volta (le fatture caricate non compaiono in Fatture Online), solo lavori dell'officina.
+        // Dati dell'officina presi dalla sua fattura 207 di Fatture Online; il codice fiscale si scrive una volta nella finestra e sta in
+        // /fatture_impostazioni (non nel codice pubblico). Prezzi del conto IVA inclusa: per ogni aliquota si cerca l'imponibile che con
+        // la sua IVA (sempre = imponibile × aliquota, arrotondata) dà il totale del conto; se non esiste resta 1 centesimo in
+        // <Arrotondamento> e il totale del documento è quello del conto (Fatture Online scorpora riga per riga: 124 → 123,99).
+        let fattImpostazioni = {};
+        let _fattJobId = null, _fattAppena = false;
+        const FATT_OFFICINA = { denominazione: 'MOTO GARAGE MARCELLO DI DI STEFANO FABIO', piva: '01622620886', cf: '', indirizzo: 'ZONA INDUSTRIALE FASE 1 VIALE TRE', civico: '4', cap: '97100', comune: 'RAGUSA', provincia: 'RG', telefono: '0932644902', email: '' };
+        const FATT_CAMPI_OFF = ['denominazione', 'piva', 'cf', 'indirizzo', 'civico', 'cap', 'comune', 'provincia', 'telefono', 'email'];
+        const FATT_CAMPI_CLI = ['cognome', 'nome', 'ragione', 'cf', 'piva', 'indirizzo', 'cap', 'comune', 'prov', 'dest'];
+        const FATT_PAGAMENTI = { MP08: 'Carta / Bancomat', MP01: 'Contanti', MP05: 'Bonifico', MP02: 'Assegno' };
+        function _cfValido(cf) {
+            cf = String(cf || '').toUpperCase().replace(/\s/g, '');
+            if (/^\d{11}$/.test(cf)) return _pivaValida(cf);   // codice fiscale numerico (società, associazioni)
+            if (!/^[A-Z]{6}[0-9LMNPQRSTUV]{2}[ABCDEHLMPRST][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z]$/.test(cf)) return false;
+            const D = [1, 0, 5, 7, 9, 13, 15, 17, 19, 21, 2, 4, 18, 20, 11, 3, 6, 8, 12, 14, 16, 10, 22, 25, 24, 23];
+            let s = 0;
+            for (let i = 0; i < 15; i++) { const c = cf.charCodeAt(i), v = c >= 65 ? c - 65 : c - 48; s += i % 2 === 0 ? D[v] : v; }
+            return String.fromCharCode(65 + s % 26) === cf[15];
+        }
+        function _pivaValida(p) {
+            p = String(p || '').replace(/\s/g, '');
+            if (!/^\d{11}$/.test(p)) return false;
+            let s = 0;
+            for (let i = 0; i < 10; i++) { let d = +p[i]; if (i % 2) { d *= 2; if (d > 9) d -= 9; } s += d; }
+            return (10 - s % 10) % 10 === +p[10];
+        }
+        // Testi della fattura: solo caratteri latini (regola dell'Agenzia), virgolette e trattini "da Word" sostituiti, € → EUR
+        function _latinoFatt(s, max) {
+            const t = String(s == null ? '' : s)
+                .replace(/[\u2018\u2019\u201A\u201B\u2032]/g, "'").replace(/[\u201C\u201D\u201E\u2033]/g, '"')
+                .replace(/[\u2013\u2014\u2212]/g, '-').replace(/\u2026/g, '...').replace(/\u20AC/g, 'EUR').replace(/\u2022/g, '-')
+                .replace(/\r\n?/g, '\n').replace(/[^\n\x20-\x7E\xA0-\xFF]/g, '').replace(/[ \t\xA0]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{2,}/g, '\n').trim();
+            return max ? t.slice(0, max).trim() : t;
+        }
+        function _xmlEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;'); }
+        function _decFatt(n, min, max) {
+            const f = Math.pow(10, max), v = Math.round((Number(n) || 0) * f) / f;
+            let s = (Math.abs(v) < 0.5 / f ? 0 : v).toFixed(max);
+            while (s.split('.')[1].length > min && s.endsWith('0')) s = s.slice(0, -1);
+            return s;
+        }
+        function _datiOfficinaFatt() { return Object.assign({}, FATT_OFFICINA, (fattImpostazioni && fattImpostazioni.officina) || {}); }
+        function _billingJob(j) {
+            const nomeK = `${(j.cognome || '').toUpperCase().trim()} ${(j.nome || '').toUpperCase().trim()}`.trim();
+            if (j.clientId && billingDB[j.clientId]) return { chiave: j.clientId, b: billingDB[j.clientId] };
+            if (nomeK && billingDB[nomeK]) return { chiave: nomeK, b: billingDB[nomeK] };
+            return { chiave: j.clientId || nomeK, b: {} };
+        }
+        function _rigaMotoFatt(j) {
+            const moto = `${j.marca || ''} ${j.modello || ''}`.trim().toUpperCase(), km = _kmNum(j.km);
+            return [moto ? 'MOTO ' + moto : '', j.targa ? 'TARGA ' + String(j.targa).toUpperCase().trim() : '', km ? 'KM ' + km : ''].filter(Boolean).join(' - ');
+        }
+        function _righeFatt(j) {
+            return _listaJob(j.conto).filter(c => c && (String(c.desc || '').trim() || (parseFloat(c.price) || 0) !== 0)).map(c => {
+                const q = parseFloat(c.qty), iva = parseFloat(c.iva);
+                return { desc: _latinoFatt(c.desc, 1000) || 'VOCE', qty: q > 0 ? q : 1, lordo: _tondo(_totaleRiga(j, c)), iva: isNaN(iva) || iva < 0 ? 22 : iva };
+            });
+        }
+        function _calcolaFatt(righe) {
+            const out = righe.map(r => Object.assign({}, r, { imp: 0 })), gruppi = {}, riep = [];
+            righe.forEach((r, i) => { (gruppi[r.iva] = gruppi[r.iva] || []).push(i); });
+            Object.keys(gruppi).map(Number).sort((a, b) => b - a).forEach(al => {
+                const idx = gruppi[al], L = _tondo(idx.reduce((s, i) => s + righe[i].lordo, 0)), k = 1 + al / 100;
+                let I = _tondo(L / k);
+                if (al > 0) {
+                    const base = I;
+                    for (const d of [0, -0.01, 0.01, -0.02, 0.02, -0.03, 0.03]) { const x = _tondo(base + d); if (Math.abs(x + _tondo(x * al / 100) - L) < 0.001) { I = x; break; } }
+                }
+                const T = al > 0 ? _tondo(I * al / 100) : 0;
+                // imponibile delle righe: scorporo, i centesimi che mancano vanno sulle righe più grandi
+                idx.forEach(i => { out[i].imp = _tondo(righe[i].lordo / k); });
+                let diff = Math.round((I - idx.reduce((s, i) => s + out[i].imp, 0)) * 100);
+                const ord = idx.filter(i => righe[i].lordo !== 0).sort((a, b) => Math.abs(righe[b].lordo) - Math.abs(righe[a].lordo));
+                for (let n = 0; diff !== 0 && ord.length && n < 10000; n++) { const i = ord[n % ord.length], s = diff > 0 ? 1 : -1; out[i].imp = _tondo(out[i].imp + s / 100); diff -= s; }
+                riep.push({ al, imp: I, imposta: T, lordo: L });
+            });
+            out.forEach(r => { r.pu = r.imp / r.qty; });
+            const totale = _tondo(righe.reduce((s, r) => s + r.lordo, 0));
+            const arrot = _tondo(totale - riep.reduce((s, g) => s + g.imp + g.imposta, 0));
+            return { righe: out, riep, totale, arrot };
+        }
+        function _fattureGestionale() {
+            const num = s => { const m = String(s || '').match(/\d+/); return m ? parseInt(m[0], 10) : 0; };
+            return db.filter(j => j && j.fattura && j.fattura.numero).map(j => ({ j, f: j.fattura }))
+                .sort((a, b) => String(b.f.data || '').localeCompare(String(a.f.data || '')) || num(b.f.numero) - num(a.f.numero));
+        }
+        // Progressivo del file (5 caratteri): anno, numero della fattura, quante volte è stata scaricata. Un file rimandato dopo
+        // uno scarto deve avere un nome diverso (il Sistema di Interscambio rifiuta un nome già ricevuto)
+        function _progFatt(numero, data, versione) {
+            const anno = parseInt(String(data || '').slice(0, 4), 10) || 0;
+            let n = /^\d+$/.test(numero) ? parseInt(numero, 10) : -1;
+            if (n < 0 || n >= 46656) { let h = 5381; for (const ch of String(numero)) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0; n = h % 46656; }
+            return ((anno % 36).toString(36) + n.toString(36).padStart(3, '0') + ((versione || 0) % 36).toString(36)).toUpperCase();
+        }
+        function _leggiFattura() {
+            const v = id => ($(id) ? $(id).value : '');
+            const up = (s, max) => _latinoFatt(s, max).toUpperCase().replace(/\n/g, ' ');
+            const cli = {
+                cognome: up(v('fc_cognome'), 60), nome: up(v('fc_nome'), 60), ragione: up(v('fc_ragione'), 80),
+                cf: v('fc_cf').toUpperCase().replace(/[^A-Z0-9]/g, ''), piva: v('fc_piva').toUpperCase().replace(/^IT/, '').replace(/[^0-9]/g, ''),
+                indirizzo: up(v('fc_indirizzo'), 60), cap: v('fc_cap').replace(/\s/g, ''), comune: up(v('fc_comune'), 60),
+                prov: v('fc_prov').toUpperCase().trim(), dest: v('fc_dest').trim()
+            };
+            if (!cli.dest.includes('@')) cli.dest = cli.dest.toUpperCase().replace(/\s/g, '');
+            const off = {
+                denominazione: up(v('fo_denominazione'), 80), piva: v('fo_piva').replace(/^IT/i, '').replace(/[^0-9]/g, ''),
+                cf: v('fo_cf').toUpperCase().replace(/[^A-Z0-9]/g, ''), indirizzo: up(v('fo_indirizzo'), 60), civico: up(v('fo_civico'), 8),
+                cap: v('fo_cap').replace(/\s/g, ''), comune: up(v('fo_comune'), 60), provincia: v('fo_provincia').toUpperCase().trim(),
+                telefono: v('fo_telefono').replace(/[^0-9+]/g, ''), email: v('fo_email').trim()
+            };
+            return { cli, off, numero: v('fatt_numero').trim(), data: v('fatt_data'), pag: v('fatt_pag'), rigaMoto: up(v('fatt_moto'), 1000) };
+        }
+        function _erroriFattura(d, calc) {
+            const e = [], o = d.off, c = d.cli, emailOk = s => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s);
+            if (!d.numero) e.push('Scrivi il numero della fattura (quello che viene dopo l\'ultima fattura in BlueNext).');
+            else if (d.numero.length > 20 || !/\d/.test(d.numero) || /[^\x20-\x7E]/.test(d.numero)) e.push('Il numero della fattura deve contenere delle cifre (es. 219), al massimo 20 caratteri.');
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(d.data)) e.push('Scrivi la data della fattura.');
+            else if (d.data > getOggiLocale()) e.push('La data della fattura non può essere nel futuro.');
+            if (c.piva && !_pivaValida(c.piva)) e.push('La partita IVA del cliente non è giusta: controlla le 11 cifre.');
+            if (c.cf && !_cfValido(c.cf)) e.push('Il codice fiscale del cliente non è giusto: controlla lettere e numeri.');
+            if (!c.piva && !c.cf) e.push('Serve il codice fiscale del cliente (o la partita IVA se è un\'azienda).');
+            if (c.piva || /^\d{11}$/.test(c.cf)) { if (!c.ragione && !c.cognome) e.push('Scrivi la ragione sociale dell\'azienda.'); }
+            else if (!c.cognome || !c.nome) e.push('Scrivi cognome e nome del cliente.');
+            if (!c.indirizzo) e.push('Scrivi l\'indirizzo del cliente.');
+            if (!/^\d{5}$/.test(c.cap)) e.push('Il CAP del cliente deve avere 5 cifre.');
+            if (!c.comune) e.push('Scrivi il comune del cliente.');
+            if (c.prov && !/^[A-Z]{2}$/.test(c.prov)) e.push('La provincia del cliente va scritta con 2 lettere (es. RG).');
+            if (c.dest && (c.dest.includes('@') ? !emailOk(c.dest) : !/^[A-Z0-9]{7}$/.test(c.dest))) e.push('Codice destinatario: 7 lettere o numeri, oppure la PEC. Per i privati lascialo vuoto.');
+            if (!o.cf) e.push('Dati dell\'officina: manca il codice fiscale (è quello scritto nelle tue fatture). Si scrive una volta sola.');
+            else if (!_cfValido(o.cf)) e.push('Dati dell\'officina: il codice fiscale non è giusto.');
+            if (!_pivaValida(o.piva)) e.push('Dati dell\'officina: la partita IVA non è giusta.');
+            if (!o.denominazione || !o.indirizzo || !/^\d{5}$/.test(o.cap) || !o.comune) e.push('Dati dell\'officina: servono ragione sociale, indirizzo, CAP e comune.');
+            if (o.provincia && !/^[A-Z]{2}$/.test(o.provincia)) e.push('Dati dell\'officina: la provincia va scritta con 2 lettere.');
+            if (o.telefono && !/^[0-9+]{5,12}$/.test(o.telefono)) e.push('Dati dell\'officina: il telefono deve avere da 5 a 12 cifre.');
+            if (o.email && !emailOk(o.email)) e.push('Dati dell\'officina: l\'email non è giusta.');
+            if (!(calc.totale > 0)) e.push('Il totale della fattura deve essere più di zero: controlla il conto.');
+            return e;
+        }
+        function _xmlFattura(j, d, calc) {
+            const o = d.off, c = d.cli, x = (tag, v) => v === '' || v == null ? '' : `<${tag}>${_xmlEsc(v)}</${tag}>`;
+            const sede = s => `<Sede>${x('Indirizzo', s.indirizzo)}${x('NumeroCivico', s.civico)}${x('CAP', s.cap)}${x('Comune', s.comune)}${x('Provincia', s.prov)}<Nazione>IT</Nazione></Sede>`;
+            const prog = _progFatt(d.numero, d.data, d.versione), pec = c.dest.includes('@') ? c.dest : '', codice = !pec && c.dest ? c.dest : '0000000';
+            const azienda = !!c.piva || /^\d{11}$/.test(c.cf);
+            const anaCli = azienda ? x('Denominazione', c.ragione || `${c.cognome} ${c.nome}`.trim()) : x('Nome', c.nome) + x('Cognome', c.cognome);
+            const aliq = al => `<AliquotaIVA>${_decFatt(al, 2, 2)}</AliquotaIVA>${al > 0 ? '' : '<Natura>N1</Natura>'}`;
+            const principale = calc.riep.slice().sort((a, b) => Math.abs(b.lordo) - Math.abs(a.lordo))[0];
+            const linee = [];
+            if (d.rigaMoto) linee.push({ desc: d.rigaMoto, qty: 1, pu: 0, imp: 0, iva: principale ? principale.al : 22 });
+            calc.righe.forEach(r => linee.push(r));
+            const L = [];
+            L.push('<?xml version="1.0" encoding="UTF-8"?>');
+            L.push('<p:FatturaElettronica versione="FPR12" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" xmlns:p="http://ivaservizi.agenziaentrate.gov.it/docs/xsd/fatture/v1.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">');
+            L.push('<FatturaElettronicaHeader>');
+            L.push(`<DatiTrasmissione><IdTrasmittente><IdPaese>IT</IdPaese><IdCodice>${o.piva}</IdCodice></IdTrasmittente><ProgressivoInvio>${prog}</ProgressivoInvio><FormatoTrasmissione>FPR12</FormatoTrasmissione><CodiceDestinatario>${codice}</CodiceDestinatario>${x('PECDestinatario', pec)}</DatiTrasmissione>`);
+            const contatti = o.telefono || o.email ? `<Contatti>${x('Telefono', o.telefono)}${x('Email', o.email)}</Contatti>` : '';
+            L.push(`<CedentePrestatore><DatiAnagrafici><IdFiscaleIVA><IdPaese>IT</IdPaese><IdCodice>${o.piva}</IdCodice></IdFiscaleIVA>${x('CodiceFiscale', o.cf)}<Anagrafica>${x('Denominazione', o.denominazione)}</Anagrafica><RegimeFiscale>RF01</RegimeFiscale></DatiAnagrafici>${sede({ indirizzo: o.indirizzo, civico: o.civico, cap: o.cap, comune: o.comune, prov: o.provincia })}${contatti}</CedentePrestatore>`);
+            L.push(`<CessionarioCommittente><DatiAnagrafici>${c.piva ? `<IdFiscaleIVA><IdPaese>IT</IdPaese><IdCodice>${c.piva}</IdCodice></IdFiscaleIVA>` : ''}${x('CodiceFiscale', c.cf)}<Anagrafica>${anaCli}</Anagrafica></DatiAnagrafici>${sede(c)}</CessionarioCommittente>`);
+            L.push('</FatturaElettronicaHeader>');
+            L.push('<FatturaElettronicaBody>');
+            L.push(`<DatiGenerali><DatiGeneraliDocumento><TipoDocumento>TD01</TipoDocumento><Divisa>EUR</Divisa><Data>${d.data}</Data>${x('Numero', d.numero)}<ImportoTotaleDocumento>${_decFatt(calc.totale, 2, 2)}</ImportoTotaleDocumento>${calc.arrot ? `<Arrotondamento>${_decFatt(calc.arrot, 2, 2)}</Arrotondamento>` : ''}</DatiGeneraliDocumento></DatiGenerali>`);
+            L.push('<DatiBeniServizi>');
+            linee.forEach((r, i) => L.push(`<DettaglioLinee><NumeroLinea>${i + 1}</NumeroLinea>${x('Descrizione', r.desc)}<Quantita>${_decFatt(r.qty, 2, 8)}</Quantita><PrezzoUnitario>${_decFatt(r.pu, 2, 8)}</PrezzoUnitario><PrezzoTotale>${_decFatt(r.imp, 2, 2)}</PrezzoTotale>${aliq(r.iva)}</DettaglioLinee>`));
+            calc.riep.forEach(g => L.push(`<DatiRiepilogo>${aliq(g.al)}<ImponibileImporto>${_decFatt(g.imp, 2, 2)}</ImponibileImporto><Imposta>${_decFatt(g.imposta, 2, 2)}</Imposta>${g.al > 0 ? '<EsigibilitaIVA>I</EsigibilitaIVA>' : '<RiferimentoNormativo>Escluse ex art. 15 DPR 633/72</RiferimentoNormativo>'}</DatiRiepilogo>`));
+            L.push('</DatiBeniServizi>');
+            if (d.pag) L.push(`<DatiPagamento><CondizioniPagamento>TP02</CondizioniPagamento><DettaglioPagamento><ModalitaPagamento>${d.pag}</ModalitaPagamento><DataScadenzaPagamento>${d.data}</DataScadenzaPagamento><ImportoPagamento>${_decFatt(calc.totale, 2, 2)}</ImportoPagamento></DettaglioPagamento></DatiPagamento>`);
+            L.push('</FatturaElettronicaBody>');
+            L.push('</p:FatturaElettronica>');
+            return { nome: `IT${o.piva}_${prog}.xml`, xml: L.join('\n') + '\n' };
+        }
+        function apriFattura(id) {
+            const j = db.find(x => String(x.id) === String(id));
+            if (!j) return;
+            if (!['done', 'archived'].includes(j.stato) || j.lavoro_passato) return mostraErrore('La fattura si fa dai lavori chiusi: moto pronte o Storico del cliente.');
+            if (!_righeFatt(j).length) return mostraErrore('Il conto di questo lavoro è vuoto: prima scrivi le voci nel conto.');
+            _fattJobId = String(j.id); _fattAppena = false;
+            const { b } = _billingJob(j), off = _datiOfficinaFatt(), f = j.fattura || null;
+            const v = { cognome: (j.cognome || '').toUpperCase().trim(), nome: (j.nome || '').toUpperCase().trim(), ragione: b.ragione_sociale || '', cf: b.cf || '', piva: b.piva || '', indirizzo: b.indirizzo || '', cap: b.cap || '', comune: b.citta || '', prov: b.provincia || '', dest: b.pec || '' };
+            FATT_CAMPI_CLI.forEach(k => { $('fc_' + k).value = v[k] || ''; });
+            FATT_CAMPI_OFF.forEach(k => { $('fo_' + k).value = off[k] || ''; });
+            $('fatt_numero').value = f ? f.numero || '' : '';
+            $('fatt_data').value = f && f.data ? f.data : getOggiLocale();
+            const pag = f && f.pag != null ? f.pag : fattImpostazioni.pagamento != null ? fattImpostazioni.pagamento : 'MP08';
+            $('fatt_pag').value = ['MP08', 'MP01', 'MP05', 'MP02', ''].includes(pag) ? pag : 'MP08';
+            $('fatt_moto').value = f && f.riga_moto != null ? f.riga_moto : _rigaMotoFatt(j);
+            $('fatt-officina').open = !off.cf;
+            $('fatt-fatto').innerHTML = '';
+            _aggiornaFattura();
+            $('modal-fattura').classList.remove('hidden');
+            setTimeout(() => { try { $(off.cf ? 'fatt_numero' : 'fo_cf').focus(); } catch (e) {} }, 30);
+        }
+        function _aggiornaFattura() {
+            const j = db.find(x => String(x.id) === _fattJobId);
+            if (!j) return;
+            const d = _leggiFattura(), calc = _calcolaFatt(_righeFatt(j)), err = _erroriFattura(d, calc), f = j.fattura || null;
+            const eur = n => _eurIt(n), moto = [`${j.marca || ''} ${j.modello || ''}`.trim(), j.targa].filter(Boolean).join(' · ');
+            $('fatt-chi').innerHTML = `<b style="color:white;">${htmlEsc(`${(j.cognome || '').toUpperCase()} ${j.nome || ''}`.trim() || 'Cliente')}</b>${moto ? ' · ' + htmlEsc(moto) : ''} · lavoro del ${htmlEsc(formattaData(j.data_chiusura || j.data) || '—')}`;
+            $('fatt-gia').innerHTML = f && !_fattAppena ? `<div class="fatt-box gia">🧾 <b>Fattura N. ${htmlEsc(f.numero)} del ${htmlEsc(formattaData(f.data))}</b> già scaricata${f.il ? ' il ' + htmlEsc(new Date(f.il).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) : ''}. Se BlueNext l'ha già inviata non caricarla di nuovo; se è stata scartata, correggi e riscaricala (il file avrà un nome nuovo).</div>` : '';
+            const ult = _fattureGestionale().find(x => String(x.j.id) !== _fattJobId);
+            $('fatt-ultima').innerHTML = ult ? `Ultima fatta dal gestionale: <b style="color:white;">N. ${htmlEsc(ult.f.numero)}</b> del ${htmlEsc(formattaData(ult.f.data))} (${htmlEsc(`${(ult.j.cognome || '').toUpperCase()} ${ult.j.nome || ''}`.trim())}). Controlla anche l'ultima in BlueNext.` : 'Prima fattura dal gestionale: guarda in BlueNext l\'ultimo numero usato e scrivi il successivo.';
+            const azienda = !!d.cli.piva || /^\d{11}$/.test(d.cli.cf);
+            $('fatt-tipo').textContent = azienda ? '· 🏢 azienda' : d.cli.dest ? '· 👤 privato' : '· 👤 privato: la trova nella sua area del sito dell\'Agenzia';
+            const righe = [];
+            if (d.rigaMoto) righe.push(`<tr class="fatt-moto"><td>${htmlEsc(d.rigaMoto)}</td><td class="num">1</td><td class="num">—</td><td class="num"></td><td class="num">—</td></tr>`);
+            calc.righe.forEach(r => righe.push(`<tr><td>${htmlEsc(r.desc).replace(/\n/g, '<br>')}</td><td class="num">${htmlEsc(String(_tondo(r.qty * 1000) / 1000).replace('.', ','))}</td><td class="num">${eur(r.imp)}</td><td class="num">${r.iva > 0 ? htmlEsc(String(r.iva)) + '%' : 'esente'}</td><td class="num">${eur(r.lordo)}</td></tr>`));
+            $('fatt-righe').innerHTML = `<table class="fatt-tab"><thead><tr><th>Descrizione</th><th class="num">Q.tà</th><th class="num">Senza IVA</th><th class="num">IVA</th><th class="num">Con IVA</th></tr></thead><tbody>${righe.join('')}</tbody></table>`;
+            const imp = calc.riep.reduce((s, g) => s + g.imp, 0), iva = calc.riep.reduce((s, g) => s + g.imposta, 0);
+            $('fatt-totali').innerHTML = `<span>Imponibile <b>${eur(imp)}</b></span><span>IVA <b>${eur(iva)}</b></span>${calc.arrot ? `<span>Arrotondamento <b>${eur(calc.arrot)}</b></span>` : ''}<span style="font-size:1.05rem;">Totale <b style="color:#fbbf24;">${eur(calc.totale)}</b></span>`;
+            const avv = [], esente = calc.riep.filter(g => g.al === 0).reduce((s, g) => s + g.imp, 0);
+            if (calc.riep.some(g => g.al === 0)) avv.push('Ci sono voci senza IVA: nella fattura risultano «escluse art. 15» (spese anticipate per il cliente, come i bolli). Se non è così, chiedi al commercialista prima di caricarla.' + (esente > 77.47 ? ' Sopra 77,47 € senza IVA serve anche la marca da bollo da 2 €, che il gestionale non mette.' : ''));
+            const salvato = _totaleLavoro(j);
+            if (salvato > 0 && Math.abs(salvato - calc.totale) > 0.005) avv.push(`Il totale delle voci (${eur(calc.totale)}) è diverso dal totale salvato nel conto (${eur(salvato)}): controlla il conto.`);
+            const doppia = d.numero && _fattureGestionale().find(x => String(x.j.id) !== _fattJobId && String(x.f.numero) === d.numero && String(x.f.data || '').slice(0, 4) === String(d.data).slice(0, 4));
+            if (doppia) avv.push(`Il numero ${d.numero} è già stato usato dal gestionale per la fattura di ${`${(doppia.j.cognome || '').toUpperCase()} ${doppia.j.nome || ''}`.trim()} del ${formattaData(doppia.f.data)}.`);
+            $('fatt-avvisi').innerHTML = avv.length ? `<div class="fatt-box avvisi">⚠️ ${avv.map(htmlEsc).join('<br>⚠️ ')}</div>` : '';
+            $('fatt-errori').innerHTML = err.length ? `<div class="fatt-box errori"><b>Prima di scaricarla:</b><ul>${err.map(x => `<li>${htmlEsc(x)}</li>`).join('')}</ul></div>` : '';
+            $('fatt-btn-scarica').disabled = err.length > 0;
+            $('fatt-btn-scarica').textContent = f ? '⬇️ Scarica di nuovo' : '⬇️ Scarica la fattura per BlueNext';
+        }
+        function _scaricaTesto(nome, testo, tipo) {
+            const a = document.createElement('a'), url = URL.createObjectURL(new Blob([testo], { type: tipo || 'text/plain' }));
+            a.href = url; a.download = nome; a.style.display = 'none';
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+        }
+        function scaricaFattura() {
+            const j = db.find(x => String(x.id) === _fattJobId);
+            if (!j) return;
+            const d = _leggiFattura(), calc = _calcolaFatt(_righeFatt(j)), err = _erroriFattura(d, calc);
+            if (err.length) { _aggiornaFattura(); return mostraErrore(err[0]); }
+            const doppia = _fattureGestionale().find(x => String(x.j.id) !== _fattJobId && String(x.f.numero) === d.numero && String(x.f.data || '').slice(0, 4) === d.data.slice(0, 4));
+            if (doppia && !confirm(`Il numero ${d.numero} è già stato usato per la fattura di ${`${(doppia.j.cognome || '').toUpperCase()} ${doppia.j.nome || ''}`.trim()} del ${formattaData(doppia.f.data)}.\nDue fatture con lo stesso numero non vanno bene.\n\nScaricarla lo stesso?`)) return;
+            if (!_puoSalvare('db', 'billing', 'fatture_impostazioni')) return;
+            d.versione = j.fattura ? (parseInt(j.fattura.invii, 10) || 1) : 0;
+            const { nome, xml } = _xmlFattura(j, d, calc);
+            // Dati di fatturazione del cliente: si aggiornano solo se sono cambiati
+            const { chiave, b } = _billingJob(j), c = d.cli;
+            const nuovi = { ragione_sociale: c.ragione, cf: c.cf, piva: c.piva, indirizzo: c.indirizzo, cap: c.cap, citta: c.comune, provincia: c.prov, pec: c.dest };
+            if (chiave && Object.keys(nuovi).some(k => String(b[k] || '') !== nuovi[k])) { billingDB[chiave] = Object.assign({ email: '' }, b, nuovi); saveBilling(); }
+            const vecchia = Object.assign({}, FATT_OFFICINA, fattImpostazioni.officina || {});
+            const u = {};
+            if (!fattImpostazioni.officina || FATT_CAMPI_OFF.some(k => String(vecchia[k] || '') !== String(d.off[k] || ''))) u['fatture_impostazioni/officina'] = Object.assign({}, d.off);
+            if (fattImpostazioni.pagamento !== d.pag) u['fatture_impostazioni/pagamento'] = d.pag;
+            if (Object.keys(u).length) {
+                fattImpostazioni = Object.assign({}, fattImpostazioni, u['fatture_impostazioni/officina'] ? { officina: u['fatture_impostazioni/officina'] } : {}, 'fatture_impostazioni/pagamento' in u ? { pagamento: d.pag } : {});
+                _scrivi(u);
+            }
+            if (typeof saveSnapshot === 'function') saveSnapshot();
+            j.fattura = { numero: d.numero, data: d.data, file: nome, totale: calc.totale, pag: d.pag, riga_moto: d.rigaMoto, il: Date.now(), invii: d.versione + 1 };
+            saveDB();
+            _scaricaTesto(nome, xml, 'application/xml');
+            _fattAppena = true;
+            _aggiornaFattura();
+            $('fatt-fatto').innerHTML = `<div class="fatt-box fatto">✅ <b>Fattura N. ${htmlEsc(d.numero)} scaricata</b>: file <b>${htmlEsc(nome)}</b> nella cartella Download.<br>In BlueNext: <b>Fatture Emesse → Seleziona Funzioni → Carica Fatture</b> → scegli «Fatture B2B» e il file → metti la spunta <b>«Invia fatture all'Agenzia delle Entrate»</b> → Conferma.</div>`;
+            mostraToast(`🧾 Fattura N. ${d.numero} scaricata`);
+            try { $('fatt-fatto').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+            if (currentView === 'board') _dRefreshBoard();
+            if (!$('modal-storico').classList.contains('hidden') && j.clientId) viewHistoryCognome(safeEncode(j.clientId));
+        }
+
         function printInvoice(id) { const j = db.find(x => String(x.id) === String(id)); if(!j) return; const tA = (j.acconti||[]).reduce((a,b)=>a+(parseFloat(b.val)||0),0); const l = parseFloat(j.totale_lordo)||0; const dP = l - tA; let sH = dP > 0.01 ? `<h2 style="display:flex; justify-content:space-between; margin-top:10px;"><span>DA PAGARE:</span> <span>${dP.toFixed(2)} €</span></h2>` : `<h2 style="display:flex; justify-content:space-between; margin-top:10px; color:green;"><span>SALDATO:</span> <span>${l.toFixed(2)} €</span></h2>`; const pA = $('print-area'); if(pA) { pA.innerHTML = renderPrintHeader("RICEVUTA INTERVENTO / MEMORANDUM", formattaData(j.data || getOggiLocale())) + `<div class="p-grid"><div class="p-box"><h4>Intestatario</h4><p><b>${htmlEsc((j.cognome||'').toUpperCase())} ${htmlEsc(j.nome||'')}</b></p></div><div class="p-box"><h4>Riferimento Veicolo</h4><p>Moto: <b>${htmlEsc(j.marca||'')} ${htmlEsc(j.modello||'')}</b></p><p>Targa: <b>${htmlEsc(j.targa||'N/D')}</b></p><p>KM: <b>${j.km||'N/D'}</b></p></div></div><table class="p-table"><thead><tr><th>Descrizione Voci</th><th style="text-align:right; width:150px;">Importo</th></tr></thead><tbody>${(j.conto||[]).map(c=>`<tr><td>${htmlEsc(c.desc)}${(parseFloat(c.qty)||1) > 1 ? ` <span style="opacity:.65; font-weight:400;">×${parseFloat(c.qty)}</span>` : ''}</td><td style="text-align:right;">${_totaleRiga(j, c).toFixed(2)} €</td></tr>`).join('')}</tbody></table><div class="p-totals"><p style="display:flex; justify-content:space-between;"><span>Intervento Lordo:</span> <span>${l.toFixed(2)} €</span></p>${(j.acconti||[]).map(a=>`<p style="display:flex; justify-content:space-between;"><span>Acconto (${formattaData(a.date)}):</span> <span>- ${(parseFloat(a.val)||0).toFixed(2)} €</span></p>`).join('')}${sH}</div><div style="text-align:center; margin-top:50px; font-size:9pt; color:#666;">I lavori eseguiti sono garantiti a norma di legge.</div>`; setTimeout(()=>window.print(), 100); } }
 
         function printGlobalLedger() {

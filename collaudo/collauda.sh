@@ -19,7 +19,7 @@ assert len(tags) == 4, f'script Firebase trovati: {len(tags)} (attesi 4)'
 h = h.replace(tags[0], '<script src="fake-firebase.js"></script>\n<script src="dati-iniziali.js"></script>\n', 1)
 for t in tags[1:]:
     h = h.replace(t, '', 1)
-h = h.replace('</body>', '<pre id="e2e-risultati"></pre><pre id="e2e-pdf" style="display:none"></pre>\n<script src="cassa-src.js"></script>\n<script src="scenari.js"></script>\n</body>', 1)
+h = h.replace('</body>', '<pre id="e2e-risultati"></pre><pre id="e2e-pdf" style="display:none"></pre><pre id="e2e-fatture" style="display:none"></pre>\n<script src="cassa-src.js"></script>\n<script src="scenari.js"></script>\n</body>', 1)
 open(sys.argv[2], 'w', encoding='utf-8').write(h)
 # Pagina del collaboratore (cassa.html): la apre scenari.js in un riquadro con il Firebase finto del gestionale
 # (window.__firebaseCollab, con le regole della console) e il codice del link in window.__cassaHash
@@ -47,8 +47,8 @@ perl -e '
   --disable-extensions --disable-component-update --use-mock-keychain --user-data-dir="$OUT/profilo" \
   --window-size=1512,900 --virtual-time-budget=150000 --dump-dom "file://$OUT/app.html" > "$OUT/dom.html"
 
-python3 - "$OUT/dom.html" "${1:-}" <<'PY'
-import re, sys, html
+python3 - "$OUT/dom.html" "${1:-}" "$DIR" <<'PY'
+import re, sys, html, json, os, subprocess, tempfile
 dom = open(sys.argv[1], encoding='utf-8', errors='replace').read()
 m = re.search(r'<pre id="e2e-risultati">(.*?)</pre>', dom, re.S)
 testo = html.unescape(m.group(1)).strip() if m else ''
@@ -56,6 +56,26 @@ if not testo:
     print('NESSUN RISULTATO: gli scenari non sono arrivati in fondo (errore di caricamento o di sintassi?)')
     sys.exit(1)
 righe = testo.split('\n')
+# Fatture elettroniche prodotte dalle prove (v238): controllo con lo schema ufficiale dell'Agenzia delle Entrate (xmllint, senza rete)
+mf = re.search(r'<pre id="e2e-fatture"[^>]*>(.*?)</pre>', dom, re.S)
+fatture = json.loads(html.unescape(mf.group(1))) if mf and mf.group(1).strip() else {}
+xsd = os.path.join(sys.argv[3], 'fatturapa', 'FatturaPA_v1.2.2.xsd')
+ko = 0
+with tempfile.TemporaryDirectory() as td:
+    for nome, xml in sorted(fatture.items()):
+        f = os.path.join(td, os.path.basename(nome))
+        open(f, 'w', encoding='utf-8').write(xml)
+        r = subprocess.run(['xmllint', '--noout', '--nonet', '--schema', xsd, f], capture_output=True, text=True)
+        if r.returncode == 0:
+            righe.append('OK       Fattura ' + nome + ': conforme allo schema dell\'Agenzia delle Entrate')
+        else:
+            ko += 1
+            righe.append('FALLITO  Fattura ' + nome + ' NON conforme allo schema: ' + ' | '.join(l for l in r.stderr.strip().split('\n') if 'fails to validate' not in l)[:800])
+if not fatture:
+    ko += 1
+    righe.append('FALLITO  Nessuna fattura elettronica da controllare con lo schema dell\'Agenzia')
+if ko:
+    righe[0] = 'ESITO: ' + str(ko) + ' prove FALLITE sulle fatture elettroniche (' + righe[0].replace('ESITO: ', '') + ')'
 print('\n'.join(righe if sys.argv[2] == '-v' else [r for r in righe if not r.startswith('OK ')]))
 sys.exit(1 if 'FALLITE' in righe[0] else 0)
 PY
