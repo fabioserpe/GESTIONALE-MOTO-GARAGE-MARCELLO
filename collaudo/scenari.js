@@ -3594,6 +3594,109 @@
     switchView('board'); await attendi(50);
   });
 
+  await passo('Memoria dei pezzi (v241)', async () => {
+    // v241 (Fabio, 30/12: "mi piacciono, procediamo"): nel conto e nello Storico, quando è stato cambiato l'ultima volta ogni pezzo della moto
+    const dbPrima = JSON.parse(JSON.stringify(fb.leggi('db')));
+    const fa = m => { const [y, mo, d] = oggi.split('-').map(Number); return formatDateISO(new Date(y, mo - 1 - m, Math.min(d, 28))); };
+    const pz = (d, it) => _pezziDaRiga(d, it).sort().join(',');
+    ok(pz('CAMBIO OLIO E FILTRO') === 'filtro_olio,olio' && pz('FILTRO OLIO HF204') === 'filtro_olio' && pz('OLIO MOTORE 10W40 4L') === 'olio' && pz('MOTUL 5100 10W40') === 'olio', 'Riconosce olio motore e filtro olio (anche "olio e filtro" e la sola viscosità), il filtro da solo non è olio');
+    ok(pz('OLIO FRENI DOT 4') === 'liquido_freni' && pz('OLIO FORCELLA') === '' && pz('OLIO CAMBIO 80W90') === '' && pz('OLIO MISCELA 2T') === '', 'Olio dei freni = liquido freni; olio forcella, olio del cambio e miscela non sono olio motore');
+    ok(pz('PULIZIA FILTRO ARIA') === '' && pz('RICARICA BATTERIA') === '' && pz('CONTROLLO GOMME') === '' && pz('SCONTO TAGLIANDO') === '', 'Pulizie, ricariche, controlli e sconti non sono sostituzioni');
+    ok(pz('PASTIGLIE ANT. E POST.') === 'past_ant,past_post' && pz('PASTIGLIE FRENO') === 'past' && pz('PNEUMATICO POSTERIORE 180/55') === 'gomma_post' && pz('COPPIA GOMME MICHELIN') === 'gomma_ant,gomma_post' && pz('PNEUMATICO 120/70 ZR17') === 'gomma', 'Pastiglie e gomme: anteriore, posteriore, entrambe o non scritto');
+    ok(pz('KIT TRASMISSIONE DID') === 'trasmissione' && pz('CINGHIA DAYCO') === 'cinghia' && pz('RULLI 15X12') === 'rulli' && pz('LIQUIDO RADIATORE') === 'liquido_raff' && pz('CANDELA NGK CR8E') === 'candele' && pz('TAGLIANDO 10.000 KM') === 'tagliando', 'Kit trasmissione, cinghia, rulli, liquido radiatore, candele, tagliando');
+    ok(pz('', { nome: 'BATTERIA YUASA YTX9-BS', categoria: 'ELETTRONICA' }) === 'batteria' && pz('CASCO', { nome: 'CASCO AGV OLIO', categoria: 'CASCHI' }) === '', 'Righe del magazzino: conta il nome dell\'articolo; caschi e abbigliamento esclusi');
+    ok(_testoFa(0) === 'meno di un mese fa' && _testoFa(1) === '1 mese fa' && _testoFa(13) === '1 anno e 1 mese fa' && _testoFa(24) === '2 anni fa', 'Tempo passato scritto in parole');
+
+    fb.scritturaRemota({
+      'magazzino/ZZOLIO': { codice: 'ZZOLIO', nome: 'OLIO MOTUL 7100 10W40 1L', categoria: 'LUBRIFICANTI', giacenza: 20, prezzo: 8, prezzo_pubblico: 14, min_stock: 1 },
+      db: Object.values(dbPrima).concat([
+        { id: 98301, clientId: 'c-mp', stato: 'archived', data: fa(45), data_chiusura: fa(45), km: '15000', cognome: 'MEMORIA', nome: 'PEZZI', marca: 'HONDA', modello: 'CB 500', targa: 'MP 001 AA',
+          conto: [{ desc: 'CANDELE NGK CR8E', price: 7, qty: 2, iva: 22 }, { desc: 'LIQUIDO FRENI DOT 4', price: 15, qty: 1, iva: 22 }, { desc: 'PASTIGLIE ANT. E POST.', price: 60, qty: 1, iva: 22 }, { desc: 'CONTROLLO GOMME', price: 0, qty: 1, iva: 22 }] },
+        { id: 98302, clientId: 'c-mp', stato: 'archived', data: fa(19), data_chiusura: fa(19), km: '21.000', cognome: 'MEMORIA', nome: 'PEZZI', marca: 'HONDA', modello: 'CB 500', targa: 'MP001AA',
+          conto: [{ desc: 'TAGLIANDO', price: 120, qty: 1, iva: 22 }, { desc: 'FILTRO ARIA HFA1', price: 18, qty: 1, iva: 22 }, { desc: 'BATTERIA YTX9-BS', price: 60, qty: 1, iva: 22 }, { desc: 'SCONTO TAGLIANDO', price: -10, qty: 1, iva: 22 }] },
+        { id: 98303, clientId: 'c-mp', stato: 'done', data: fa(2), data_chiusura: fa(2), km: '23400', cognome: 'MEMORIA', nome: 'PEZZI', marca: 'HONDA', modello: 'CB 500', targa: 'MP001AA',
+          conto: [{ desc: 'OLIO MOTUL 7100 10W40 1L', price: 14, qty: 3, iva: 22, mag_codice: 'ZZOLIO' }, { desc: 'FILTRO OLIO HF204', price: 9, qty: 1, iva: 22 }, { desc: 'COPPIA GOMME MICHELIN ROAD 6', price: 280, qty: 1, iva: 22 }] },
+        { id: 98304, clientId: 'c-mp', stato: 'doing', data: oggi, km: '24000', cognome: 'MEMORIA', nome: 'PEZZI', marca: 'HONDA', modello: 'CB 500', targa: 'MP001AA', conto: [{ desc: 'FILTRO OLIO HF204', price: 9, qty: 1, iva: 22 }] },
+        { id: 98305, clientId: 'c-mp2', stato: 'archived', data: fa(1), data_chiusura: fa(1), cognome: 'ALTRA', nome: 'MOTO', marca: 'HONDA', modello: 'CB 500', targa: 'MP999ZZ', conto: [{ desc: 'CANDELE NGK', price: 7, qty: 2, iva: 22 }] },
+        { id: 98306, clientId: 'c-mp3', stato: 'doing', data: oggi, cognome: 'NUOVA', nome: 'MOTO', marca: 'YAMAHA', modello: 'X', targa: 'MP555NN', conto: [] },
+      ]),
+    }, false);
+    await attendi(60);
+    const n = nScr();
+    openClosingModal(98304); await attendi(30);
+    const box = document.getElementById('conto-memoria'), riga = k => box.querySelector(`.mp-riga[data-pezzo="${k}"]`);
+    ok(box.style.display === '' && /Memoria dei pezzi/.test(box.textContent) && /2 da controllare/.test(box.textContent), 'Conto: riquadro "Memoria dei pezzi" con 2 pezzi da controllare');
+    ok(riga('candele') && riga('candele').classList.contains('vecchio') && riga('liquido_freni').classList.contains('vecchio') && /15\.000 km/.test(riga('candele').textContent) && /3 anni e 9 mesi fa/.test(riga('candele').textContent) && box.querySelector('.mp-riga') === riga('candele'), 'Candele e liquido freni di quasi 4 anni fa in rosso e in cima, con data, km (15.000 km) e "3 anni e 9 mesi fa"');
+    ok(riga('olio') && !riga('olio').classList.contains('vecchio') && /OLIO MOTUL/.test(riga('olio').title) && /600 km fa/.test(riga('olio').textContent) && /2 mesi fa/.test(riga('olio').textContent), 'Olio motore: l\'ultimo cambio (2 mesi fa, 600 km fa), non il tagliando di prima');
+    ok(riga('filtro_aria') && !riga('filtro_aria').classList.contains('vecchio') && riga('batteria') && !riga('batteria').classList.contains('vecchio'), 'Filtro aria e batteria di 19 mesi fa: non ancora rossi (2 e 4 anni)');
+    ok(riga('past_ant') && riga('past_post') && !riga('past_ant').classList.contains('vecchio') && riga('gomma_ant') && riga('gomma_post') && !riga('gomma'), 'Pastiglie e gomme ant./post. (le pastiglie non diventano rosse col tempo); il "controllo gomme" non conta');
+    ok(/✓ nel conto/.test(riga('filtro_olio').textContent) && !riga('filtro_olio').querySelector('.mp-aggiungi') && riga('candele').querySelector('.mp-aggiungi'), 'Il filtro olio già scritto nel conto: "✓ nel conto"; gli altri hanno "+ Nel conto"');
+    ok(!box.querySelector('.mp-mai') && !/MP999ZZ|ALTRA/.test(box.textContent), 'Niente "mai cambiati" (ci sono tutti) e niente dati di un\'altra moto');
+    memoriaNelConto('candele'); await attendi(20);
+    let righe = [...document.querySelectorAll('#conto-rows tr.voce-row')], ult = righe[righe.length - 1];
+    ok(righe.length === 2 && ult.querySelector('.r-desc').value === 'CANDELE NGK CR8E' && _numIt(ult.querySelector('.r-price').value) === 7 && ult.querySelector('.r-qty').value === '2', '"+ Nel conto": aggiunge la stessa voce dell\'ultima volta (descrizione, prezzo, quantità)');
+    ok(/✓ nel conto/.test(riga('candele').textContent), 'Dopo l\'aggiunta le candele risultano "✓ nel conto"');
+    memoriaNelConto('olio'); await attendi(20);
+    righe = [...document.querySelectorAll('#conto-rows tr.voce-row')]; ult = righe[righe.length - 1];
+    ok(ult.dataset.magCodice === 'ZZOLIO' && _numIt(ult.querySelector('.r-price').value) === 14 && ult.querySelector('.r-qty').value === '3', 'Olio del magazzino: riga collegata all\'articolo (scala il magazzino), prezzo al pubblico attuale');
+    ult.querySelector('.r-desc').value = 'LIQUIDO FRENI DOT 4'; calcContoTotal(); await attendi(500);
+    ok(/✓ nel conto/.test(riga('liquido_freni').textContent), 'Scrivendo a mano una voce nel conto, il pezzo diventa "✓ nel conto"');
+    ok(nScr() === n, 'La memoria dei pezzi non scrive niente sul cloud');
+    closeModal('modal-conto');
+    openClosingModal(98306); await attendi(20);
+    ok(box.style.display === 'none' && !box.innerHTML, 'Moto senza lavori chiusi: niente riquadro');
+    closeModal('modal-conto');
+    // Storico del cliente
+    viewHistoryCognome(safeEncode('c-mp')); await attendi(20);
+    const bMp = document.querySelector('#modal-storico .mp-btn');
+    ok(!!bMp, 'Storico: pulsante "🧠 Memoria dei pezzi" accanto al Passaporto');
+    bMp.click(); await attendi(20);
+    const mm = document.getElementById('modal-memoria');
+    ok(!mm.classList.contains('hidden') && mm.querySelectorAll('.mp-riga').length >= 10 && !mm.querySelector('.mp-aggiungi') && /MP001AA/.test(mm.textContent) && /24\.000 km/.test(mm.textContent) && /CANDELE NGK CR8E/.test(mm.textContent), 'Storico: la finestra mostra la memoria della moto (solo da vedere, senza "+ Nel conto")');
+    ok(getComputedStyle(mm).zIndex === '10001', 'La finestra si apre sopra lo Storico');
+    closeModal('modal-memoria'); closeModal('modal-storico');
+    fb.scritturaRemota({ db: dbPrima, 'magazzino/ZZOLIO': null }, false);
+    await attendi(60);
+  });
+
+  await passo('Il riassunto dell\'anno nelle Statistiche (v241)', async () => {
+    const dbPrima = JSON.parse(JSON.stringify(fb.leggi('db')));
+    const Y = new Date().getFullYear(), P = Y - 1;
+    fb.scritturaRemota({ db: [
+      { id: 98401, clientId: 'cA', stato: 'archived', data: Y + '-03-10', data_chiusura: Y + '-03-10', cognome: 'ROSSI', nome: 'MARIO', marca: 'honda', modello: 'SH 125', targa: 'AA111AA', conto: [{ desc: 'TAGLIANDO', price: 120, qty: 1, iva: 22 }], totale_lordo: 120 },
+      { id: 98402, clientId: 'cA', stato: 'done', data: Y + '-03-15', data_chiusura: Y + '-03-15', cognome: 'ROSSI', nome: 'MARIO', marca: 'HONDA', modello: 'SH 125', targa: 'AA111AA', conto: [{ desc: 'PASTIGLIE ANTERIORI', price: 40, qty: 1, iva: 22 }], totale_lordo: 40 },
+      { id: 98403, clientId: 'cB', stato: 'archived', data: Y + '-05-02', data_chiusura: Y + '-05-02', cognome: 'BIANCHI', nome: 'LUCA', marca: 'YAMAHA', modello: 'TMAX 560', targa: 'BB222BB', conto: [{ desc: 'OLIO MOTORE 10W40', price: 30, qty: 1, iva: 22 }, { desc: 'FILTRO OLIO', price: 10, qty: 1, iva: 22 }], totale_lordo: 40 },
+      { id: 98404, clientId: 'cA', stato: 'archived', data: P + '-06-01', data_chiusura: P + '-06-01', cognome: 'ROSSI', nome: 'MARIO', marca: 'HONDA', modello: 'SH 125', targa: 'AA111AA', conto: [{ desc: 'CANDELA', price: 10, qty: 1, iva: 22 }], totale_lordo: 100 },
+      { id: 98405, clientId: 'cC', stato: 'archived', data: P + '-07-01', data_chiusura: P + '-07-01', cognome: 'VERDI', nome: 'ANNA', marca: 'PIAGGIO', modello: 'BEVERLY', targa: 'CC333CC', conto: [{ desc: 'CINGHIA', price: 50, qty: 1, iva: 22 }], totale_lordo: 100 },
+      { id: 98406, clientId: 'cA', stato: 'archived', lavoro_passato: true, data: (Y - 2) + '-01-10', data_chiusura: (Y - 2) + '-01-10', cognome: 'ROSSI', nome: 'MARIO', marca: 'HONDA', modello: 'SH 125', targa: 'AA111AA', conto: [{ desc: 'TAGLIANDO', price: 0, qty: 1 }], totale_lordo: 0 },
+      { id: 98407, clientId: 'cA', stato: 'archived', lavoro_passato: true, data: Y + '-02-01', data_chiusura: Y + '-02-01', cognome: 'ROSSI', nome: 'MARIO', marca: 'HONDA', modello: 'SH 125', targa: 'AA111AA', conto: [{ desc: 'TAGLIANDO', price: 0, qty: 1 }], totale_lordo: 0 },
+      { id: 98408, clientId: 'cD', stato: 'doing', data: Y + '-03-20', cognome: 'APERTO', nome: 'LAVORO', marca: 'KTM', modello: 'DUKE', targa: 'DD444DD', conto: [{ desc: 'TAGLIANDO', price: 100, qty: 1 }] },
+    ] }, false);
+    await attendi(60);
+    switchView('stats'); await attendi(30);
+    const sel = document.getElementById('stats-anno-sel'); sel.value = String(Y); refreshStats(); await attendi(20);
+    const card = document.getElementById('stats-anno-officina'), t = card.textContent.replace(/\s+/g, ' ');
+    const val = et => { const b = [...card.querySelectorAll('.ao-num')].find(x => x.querySelector('.ao-et').textContent.includes(et)); return b ? b.querySelector('.ao-val').textContent : null; };
+    const conf = et => { const b = [...card.querySelectorAll('.ao-num')].find(x => x.querySelector('.ao-et').textContent.includes(et)); return b ? b.querySelector('.ao-conf').textContent : ''; };
+    ok(new RegExp('Il ' + Y + ' dell.officina').test(t) && /fino a oggi/.test(t), 'Statistiche: riquadro "Il ' + Y + ' dell\'officina" (fino a oggi)');
+    ok(val('Lavori chiusi') === '3' && /\+50%/.test(conf('Lavori chiusi')), 'Lavori chiusi 3 (senza lavori passati né aperti), +50% sull\'anno prima (2)');
+    ok(val('Moto diverse') === '2' && val('Clienti nuovi') === '1' && val('Tagliandi') === '2', 'Moto diverse 2, clienti nuovi 1 (ROSSI c\'era già con un lavoro passato), tagliandi 2 (la riga TAGLIANDO e olio + filtro)');
+    ok(/200,00/.test(val('Incasso')) && /come nel/.test(conf('Incasso')) && !/%/.test(conf('Incasso')), 'Incasso dell\'anno uguale all\'anno prima: "come nel" invece di +0%' + ' [' + conf('Incasso') + ']');
+    const col = h => { const c = [...card.querySelectorAll('.ao-col')].find(x => x.querySelector('h4').textContent.includes(h)); return c ? c.textContent.replace(/\s+/g, ' ') : ''; };
+    ok(/HONDA\s*1 moto/.test(col('Marche')) && /YAMAHA\s*1 moto/.test(col('Marche')) && /HONDA SH 125\s*1 moto/.test(col('Modelli')), 'Marche e modelli più visti, una volta per moto (honda scritto minuscolo = HONDA)');
+    ok(/Olio motore\s*2 volte/.test(col('Pezzi')) && /Filtro olio\s*2 volte/.test(col('Pezzi')) && /Pastiglie anteriori\s*1 volta\b/.test(col('Pezzi')) && !/Candele/.test(col('Pezzi')), 'Pezzi più cambiati nell\'anno (il tagliando vale olio e filtro), non quelli dell\'anno prima');
+    ok(/ROSSI MARIO\s*2 visite/.test(col('affezionati')) && !/BIANCHI/.test(col('affezionati')), 'Clienti più affezionati: chi è tornato almeno 2 volte');
+    ok(/marzo/.test(col('Record')) && /1 su 2|Clienti tornati più di una volta: 1/.test(col('Record')), 'Record: mese più pieno (marzo) e clienti tornati');
+    sel.value = String(P); refreshStats(); await attendi(20);
+    ok(new RegExp('Il ' + P + ' dell.officina').test(card.textContent) && !/fino a oggi/.test(card.textContent) && val('Lavori chiusi') === '2' && val('Clienti nuovi') === '1', 'Anno prima: riquadro dell\'anno scelto in alto (2 lavori, 1 cliente nuovo)');
+    sel.value = String(Y - 4); refreshStats(); await attendi(20);
+    ok(/Nessun lavoro chiuso/.test(card.textContent), 'Anno senza lavori: scritta "Nessun lavoro chiuso"');
+    sel.value = String(Y); 
+    fb.scritturaRemota({ db: dbPrima }, false);
+    await attendi(60);
+    refreshStats(); switchView('board'); await attendi(30);
+  });
+
   await passo('Fattura elettronica per BlueNext (v238)', async () => {
     // v238 (Fabio: "il programma si interfacci con il programma di fatturazione online in modo tale che ogni volta non debba scrivere
     // una fattura d'accapo"): file XML FatturaPA da caricare in BlueNext (Fatture Emesse → Carica Fatture). collauda.sh controlla
