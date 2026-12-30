@@ -7980,6 +7980,7 @@ Moto Garage Marcello — ${MGM_INFO.tel}. A presto! 🏍️`;
                 const menuId = `menu-${j.id}`;
                 let menuItems = `
                     <button onclick="editJob(${j.id}); chiudiMenuBoard('${menuId}')" style="display:flex; align-items:center; gap:8px; background:transparent; border:none; color:var(--text); padding:9px 14px; width:100%; text-align:left; font-size:0.85rem; cursor:pointer; transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">✏️ Modifica scheda</button>
+                    <button class="menu-acconto" onclick="apriAcconto('lavoro', ${j.id}); chiudiMenuBoard('${menuId}')" style="display:flex; align-items:center; gap:8px; background:transparent; border:none; color:#22d3ee; padding:9px 14px; width:100%; text-align:left; font-size:0.85rem; cursor:pointer; transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">💶 Acconto</button>
                     <button onclick="ordinaRicambioPerJob(${j.id}); chiudiMenuBoard('${menuId}')" style="display:flex; align-items:center; gap:8px; background:transparent; border:none; color:#f59e0b; padding:9px 14px; width:100%; text-align:left; font-size:0.85rem; cursor:pointer; transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">📦 Ordina ricambio</button>
                     <button onclick="${printFn}(${j.id}); chiudiMenuBoard('${menuId}')" style="display:flex; align-items:center; gap:8px; background:transparent; border:none; color:var(--text); padding:9px 14px; width:100%; text-align:left; font-size:0.85rem; cursor:pointer; transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">🖨️ Stampa</button>
                     ${j.stato === 'done' && _listaJob(j.conto).length ? `<button class="fatt-menu" onclick="apriFattura(${j.id}); chiudiMenuBoard('${menuId}')" style="display:flex; align-items:center; gap:8px; background:transparent; border:none; color:#fbbf24; padding:9px 14px; width:100%; text-align:left; font-size:0.85rem; cursor:pointer; transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">🧾 Fattura elettronica${j.fattura && j.fattura.numero ? ` · N. ${htmlEsc(j.fattura.numero)}` : ''}</button>` : ''}
@@ -8012,26 +8013,26 @@ Moto Garage Marcello — ${MGM_INFO.tel}. A presto! 🏍️`;
                     </div>`;
 
                 let primaryBtns = '';
-                const btnAcconto = `<button class="btn-icon btn-acconto" style="flex:0; min-width:34px; background:rgba(34,211,238,0.15); border:1px solid rgba(34,211,238,0.5); color:#22d3ee; font-size:0.9rem;" onclick="apriAcconto('lavoro', ${j.id})" title="Aggiungi un acconto" aria-label="Acconto">💶</button>`;   // v234
+                // v239 (Fabio: il pulsante 💶 sulla scheda creava confusione): l'acconto è nel menu ⋯ (voce «💶 Acconto»)
                 if(j.stato === 'todo') {
                     primaryBtns = `
                         <button class="btn-icon btn-purple" style="flex:1;" onclick="prenotaDaOfficina(${j.id})" title="Sposta ad un'altra data in Agenda">📅 Fissa App.</button>
                         <button class="btn-icon btn-warning" style="flex:1;" onclick="moveStatus(${j.id}, 'doing')" title="Metti il veicolo sul Ponte">⚙️ Ponte</button>
-                        ${btnAcconto}${moreMenu}`;
+                        ${moreMenu}`;
                 }
                 else if(j.stato === 'doing') {
                     primaryBtns = `
                         <button class="btn-icon btn-purple" style="flex:1;" onclick="openClosingModal(${j.id})" title="Pre-Conto: aggiungi ricambi senza chiudere">📝 Pre-Conto</button>
                         <button class="btn-icon btn-success" style="flex:1;" onclick="openClosingModal(${j.id})" title="Lavoro finito">✅ Fine</button>
                         <button class="btn-icon" style="background:#475569; flex:0;" onclick="moveStatus(${j.id}, 'todo')" title="Riporta a: Appuntamenti Oggi">⬅️</button>
-                        ${btnAcconto}${moreMenu}`;
+                        ${moreMenu}`;
                 }
                 else {
                     primaryBtns = `
                         <button class="btn-icon btn-info" style="flex:1;" onclick="openClosingModal(${j.id})" title="Gestisci pagamenti">💰 Conto</button>
                         <button class="btn-icon btn-wa" style="flex:0.8;" onclick="sendWhatsApp(${j.id})" title="Avvisa il cliente via WhatsApp">📲 WA</button>
                         <button class="btn-icon btn-success" style="flex:1;" onclick="saldaEArchivia(${j.id})" title="Saldato e archiviato">✅ Salda</button>
-                        ${btnAcconto}${moreMenu}`;
+                        ${moreMenu}`;
                 }
                 
                 const noTarga = !j.targa || j.targa.trim() === '';

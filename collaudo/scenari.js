@@ -3213,8 +3213,8 @@
     const oo = id => Object.values(fb.leggi('ordini')).find(x => x && x.id === id);
     switchView('board'); await attendi(60);
     const card = id => [...document.querySelectorAll('.card-compact')].find(c => c.textContent.includes('AC' + id));
-    ok([91001, 91002, 91003].every(id => card(id) && card(id).querySelector('.btn-acconto')), 'Bacheca: pulsante 💶 su ogni scheda (appuntamento, sul ponte, pronta)');
-    card(91001).querySelector('.btn-acconto').click(); await attendi(30);
+    ok([91001, 91002, 91003].every(id => card(id) && card(id).querySelector('.menu-acconto') && !card(id).querySelector('.btn-acconto') && ![...card(id).querySelectorAll('button')].some(b => !b.closest('[id^="menu-"]') && b.textContent.includes('💶'))), 'Bacheca: «💶 Acconto» nel menu ⋯ di ogni scheda (appuntamento, sul ponte, pronta), non più come pulsante sulla scheda (v239)');
+    card(91001).querySelector('.menu-acconto').click(); await attendi(30);
     ok(!el('modal-acconto').classList.contains('hidden') && el('acc-chi').textContent.includes('ZZACC') && el('acc-chi').textContent.includes('AC91001') && el('acc_data').value === oggi && el('acc-elenco').textContent.includes('Nessun acconto'), 'Finestra: cliente, moto e data di oggi già scritti');
     let n = nScr();
     el('acc_importo').value = 'abc'; aggiungiAccontoRapido();
@@ -3227,7 +3227,7 @@
     el('acc-elenco').querySelector('.acc-riga .acc-togli').click(); await attendi(30);
     ok(_listaJob(jj(91001).acconti).length === 0 && el('acc-elenco').textContent.includes('Nessun acconto'), '✕ toglie un acconto');
     closeModal('modal-acconto');
-    card(91002).querySelector('.btn-acconto').click(); await attendi(20);
+    card(91002).querySelector('.menu-acconto').click(); await attendi(20);
     el('acc_importo').value = '30'; aggiungiAccontoRapido(); await attendi(20);
     const rp = el('acc-riepilogo').textContent;
     ok(rp.includes('80,00') && rp.includes('30,00') && rp.includes('50,00') && rp.includes('Resta da pagare'), 'Riepilogo: totale 80, acconti 30, resta 50');
